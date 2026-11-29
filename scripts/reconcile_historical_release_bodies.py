@@ -128,12 +128,13 @@ def run(args: argparse.Namespace) -> None:
                 args.expected_remote_sha256,
                 args.expected_canonical_sha256,
                 args.backup_dir,
+                args.expected_release_id is not None and args.expected_release_id > 0,
                 args.exclusive_edit_window,
             )
         ):
             raise ValueError(
                 "apply requires independently approved source SHA, expected "
-                "remote and canonical body SHA-256, backup directory, body-only approval and "
+                "Release ID, remote and canonical body SHA-256, backup directory, body-only approval and "
                 "a maintainer-confirmed exclusive editing window"
             )
         if source_head() != args.source_sha or not source_is_clean():
@@ -144,6 +145,9 @@ def run(args: argparse.Namespace) -> None:
         raise ValueError("Extracted canonical body differs from the reviewed digest")
     public = api(f"repos/{REPO}/releases/tags/{args.tag}")
     check_public(public, args.tag)
+    if args.apply and public["id"] != args.expected_release_id:
+        raise ValueError("Release ID differs from approved target")
+    print(f"{args.tag}: public Release ID={public['id']}")
     old_body = public["body"]
     print(
         f"{args.tag}: current body SHA-256={digest(old_body)}, canonical SHA-256={digest(proposed)}"
@@ -203,6 +207,7 @@ def main() -> int:
     parser.add_argument("--approved-body-only", action="store_true")
     parser.add_argument("--exclusive-edit-window", action="store_true")
     parser.add_argument("--source-sha")
+    parser.add_argument("--expected-release-id", type=int)
     parser.add_argument("--expected-remote-sha256")
     parser.add_argument("--expected-canonical-sha256")
     parser.add_argument("--backup-dir", type=Path)

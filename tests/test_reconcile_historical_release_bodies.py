@@ -52,6 +52,7 @@ def args(tmp_path, **changes):
         "approved_body_only": True,
         "exclusive_edit_window": True,
         "source_sha": "a" * 40,
+        "expected_release_id": 308336131,
         "expected_remote_sha256": MODULE.digest("old"),
         "expected_canonical_sha256": MODULE.digest("new"),
         "backup_dir": tmp_path,
@@ -111,6 +112,21 @@ def test_canonical_digest_mismatch_aborts_before_network(tmp_path, monkeypatch) 
     monkeypatch.setattr(MODULE, "api", unexpected_api)
     with pytest.raises(ValueError, match="canonical body differs"):
         MODULE.run(args(tmp_path))
+    assert not list(tmp_path.iterdir())
+
+
+def test_recreated_release_is_rejected_before_backup_or_patch(tmp_path, monkeypatch) -> None:
+    monkeypatch.setattr(MODULE, "canonical_body", lambda tag: "new")
+    monkeypatch.setattr(MODULE, "source_head", lambda: "a" * 40)
+    monkeypatch.setattr(MODULE, "source_is_clean", lambda: True)
+
+    def read_release(path):
+        assert path.endswith("/releases/tags/v0.1.0")
+        return release()
+
+    monkeypatch.setattr(MODULE, "api", read_release)
+    with pytest.raises(ValueError, match="Release ID differs"):
+        MODULE.run(args(tmp_path, expected_release_id=123))
     assert not list(tmp_path.iterdir())
 
 

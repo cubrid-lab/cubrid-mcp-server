@@ -40,6 +40,7 @@ python3 scripts/reconcile_historical_release_bodies.py \
   --approved-body-only \
   --exclusive-edit-window \
   --source-sha <approved-40-character-main-SHA> \
+  --expected-release-id <release-ID-from-reviewed-dry-run> \
   --expected-remote-sha256 <remote-digest-from-reviewed-dry-run> \
   --expected-canonical-sha256 <canonical-digest-from-reviewed-dry-run> \
   --backup-dir <existing-secure-backup-location>
@@ -57,7 +58,7 @@ remains blocked**. Do not run the apply example simply because CI passed.
 For an authorized apply, the script rejects unexpected source HEAD, dirty
 working tree, unsupported tag, missing approval/digest/backup arguments,
 a canonical extraction that differs from the approved dry-run digest,
-non-public draft, remote body/metadata drift or an existing backup filename.
+a replaced Release ID, non-public draft, remote body/metadata drift or an existing backup filename.
 It writes and verifies the original remote JSON backup before sending a
 PATCH with **only the `body` field**. It then reads the Release back and
 checks its body, ID, tag, title, publication state, dates, target and assets.
