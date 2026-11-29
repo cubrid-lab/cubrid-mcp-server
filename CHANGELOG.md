@@ -384,265 +384,27 @@ This release changes the `table_row_counts` response, keeps `execute_query` read
 
 ### Added
 
-* add MCP Registry server.json ([f04c32e](https://github.com/cubrid-lab/cubrid-mcp-server/commit/f04c32e58ead79e633bbc3425b25b94e8ebe2a50))
-* add MCP Registry server.json for official listing ([c45bfd5](https://github.com/cubrid-lab/cubrid-mcp-server/commit/c45bfd5217824d9178d5036aa2b1f7d440e3e49e))
-* CUBRID Skills — domain knowledge resources + expert prompts + tool hints + server instructions ([#162](https://github.com/cubrid-lab/cubrid-mcp-server/issues/162)) ([#163](https://github.com/cubrid-lab/cubrid-mcp-server/issues/163)) ([79927e5](https://github.com/cubrid-lab/cubrid-mcp-server/commit/79927e5b376afb05eb424e15163d29930e3ff62c))
-* VHS terminal demo script — MCP server programmatic interaction ([#165](https://github.com/cubrid-lab/cubrid-mcp-server/issues/165)) ([685a437](https://github.com/cubrid-lab/cubrid-mcp-server/commit/685a4379659ac1d67a4e84f92d16c1c252fce4a7))
+- Five CUBRID reference resources and five prompts help clients explore an unfamiliar database, interpret plans, migrate MySQL queries, and generate CUBRID SQL. The server now provides dialect instructions when clients connect. (#163, @yeongseon)
 
 ### Changed
 
-- **`table_row_counts` caps the default call instead of failing beyond 50 tables** — an omitted or `None` `table_names` counts the first 50 user tables in name order and returns `{"tables": [...], "truncated": bool, "total_tables": int}`; `truncated` indicates omitted tables and `total_tables` counts all user tables. Explicit lists over 50 still raise; `[]` counts nothing. See the [tagged tool documentation](https://github.com/cubrid-lab/cubrid-mcp-server/blob/v0.5.0/docs/TOOLS.md) and `explore_unknown_db` prompt. ([#252](https://github.com/cubrid-lab/cubrid-mcp-server/pull/252), by @yeongseon)
-- **`EXPLAIN` removed from `execute_query`'s read-only whitelist** — CUBRID 11.4.6 rejects `EXPLAIN SELECT` and `EXPLAIN PLAN FOR` with syntax errors. The default whitelist is now `SELECT`, `SHOW`, `DESC`, `DESCRIBE`, `WITH`; `EXPLAIN` raises `UnsafeSQLError` before database execution in default mode and still fails at the server with the whitelist disabled. Use `explain_query` (`SET TRACE`/`SHOW TRACE`) instead. A live integration test covers both rejections; other lexer behavior is unchanged. ([#252](https://github.com/cubrid-lab/cubrid-mcp-server/pull/252), by @yeongseon)
-- **`execute_query` stays read-only when `CUBRID_MCP_READONLY=0`** — disabling the whitelist no longer permits writes, DDL or transaction control. Leading `INSERT`, `UPDATE`, `DELETE`, `REPLACE`, `MERGE`, `CREATE`, `ALTER`, `DROP`, `TRUNCATE`, `RENAME`, `GRANT`, `REVOKE`, `COMMIT`, `ROLLBACK`, `SAVEPOINT`, `SET`, `PREPARE`, `EXECUTE`, `DEALLOCATE` and `DO` are rejected before execution (including compound leading keywords such as `CREATE OR REPLACE`); empty, comment-only, semicolon-only and multi-statement inputs are also rejected. Use the separately enabled `execute_write` for supported DML. The keyword check is a guardrail; the read-only database account remains the security boundary. A missing result set raises `ValueError` and rolls back, retaining the connection if rollback succeeds. Default whitelist behavior and result-set reads, including result-returning `CALL` with the whitelist off, are unchanged. ([#249](https://github.com/cubrid-lab/cubrid-mcp-server/pull/249), by @yeongseon)
-- **Python 3.11 is now the minimum supported version** — package metadata requires `>=3.11`; Python 3.10 reached upstream end of life on 2026-10-01 and is no longer in the classifiers or test matrix. Python 3.14 is added to the classifiers and unit/full-integration matrices; Ruff, mypy and the offline suite passed on 3.14. The lowest-direct and Codecov jobs use 3.11, with verified floors FastMCP 3.0.0, pycubrid 1.4.0 and sqlparse 0.5.0. Dependency floors and MCP, SQL-safety, timeout and audit behavior are unchanged. ([#226](https://github.com/cubrid-lab/cubrid-mcp-server/pull/226), by @yeongseon)
+- With no table names, `table_row_counts` counts the first 50 user tables in name order and reports the total number available. An explicit list over 50 raises an error. Passing an empty list counts nothing. (#183, #252)
 
 ### Fixed
 
-- **`explain_query` recovers from failed trace cleanup** — if opening the cleanup cursor, turning tracing off or rolling back fails, discard the shared connection under its lock and reconnect on the next call. Cleanup stops at the first failure; timeouts send no cleanup statements. Successful plans and original query errors are preserved, and successful cleanup keeps the connection. ([#269](https://github.com/cubrid-lab/cubrid-mcp-server/pull/269), by @yeongseon)
-- **`list_class_hierarchy` resolves names consistently with other schema tools** — match user tables case-insensitively and bind the stored name; unknown names and whitespace-only names raise errors instead of silently returning no rows. Omitted names or an empty string still list all classes. The tagged tools documentation also corrects the argument order to `(table_name=None, connection=None)`. ([#252](https://github.com/cubrid-lab/cubrid-mcp-server/pull/252), by @yeongseon)
-- **Reads no longer leave locks or stale transaction snapshots behind** — `fetch_all` and `fetch_many` roll back after collecting rows, including truncated results, while holding the connection lock. Failed rollback discards the session. Rejected statements (`ProgrammingError`, `IntegrityError`, `DataError`) roll back and retain a healthy session; timeouts, other driver errors and non-driver errors discard it. Result-returning writes with the whitelist off are rolled back, not committed: use `execute_write` for writes. Write and trace transaction handling is otherwise unchanged. ([#246](https://github.com/cubrid-lab/cubrid-mcp-server/pull/246), by @yeongseon)
-- **`explain_query` accepts leading SQL comments** — normalizes comments before checking the leading SELECT/WITH token; read-only enforcement is unchanged. ([#203](https://github.com/cubrid-lab/cubrid-mcp-server/pull/203), by @soyeladice-svg and @yeongseon)
-- **Reject blank connection settings at startup** — empty or whitespace-only host, user or database settings for default and named connections raise `ConfigError`; an empty password remains allowed. ([#194](https://github.com/cubrid-lab/cubrid-mcp-server/pull/194), by @soyeladice-svg and @yeongseon)
-- **Validate broker port at startup** — `CUBRID_PORT` and `CUBRID_<NAME>_PORT` must be integers from 1 to 65535; invalid values raise `ConfigError`. ([#193](https://github.com/cubrid-lab/cubrid-mcp-server/pull/193), by @soyeladice-svg and @yeongseon)
-- **`db_serial` column probe is reset on reconnect (#181)** — the cached `att_name`/`attr_name` probe result used by `list_serials` is now cleared whenever the connection is discarded or closed, so a reconnect that lands on a different CUBRID version (e.g. 11.2 → 11.4 after a broker failover) re-probes instead of reusing the stale column name.
-- **Cursor-creation failures take the normal recovery path (#180)** — `connection.cursor()` is now created inside the recovery block of both `Database.cursor()` and `execute_write()`, so a failure opening a cursor (e.g. on a connection the broker already closed) is surfaced as a sanitized `DatabaseError` (or `QueryTimeoutError`) and the unusable connection is discarded so the next call reconnects, instead of escaping raw and leaving the dead connection cached.
-- **Composite primary key order (#186)** — `describe_table` and the `cubrid://schema/{table}` resource now return `primary_key` in declared key order (`db_index_key.key_order`) instead of table-column order, so it agrees with the primary-key entry in `indexes`. `schema_definitions` is unchanged (table-column order with per-column `primary_key` flags). Verified against live CUBRID 10.2 and 11.4.
-- **Reject non-finite query timeouts** — `CUBRID_MCP_QUERY_TIMEOUT` and the named-connection equivalent must be finite and positive; invalid values such as `nan` and `inf` raise `ConfigError` during configuration parsing. ([#184](https://github.com/cubrid-lab/cubrid-mcp-server/pull/184), by @xuu33030 and @yeongseon)
-- **`table_row_counts` honors an empty selection** — `table_names=[]` returns zero table counts; omitted or `None` uses the default scan (first 50 tables, as described above). ([#183](https://github.com/cubrid-lab/cubrid-mcp-server/pull/183), by @Srikanthmadhan)
-
-* **database:** route cursor-creation failures through recovery and re-probe serial column after reconnect ([#200](https://github.com/cubrid-lab/cubrid-mcp-server/issues/200)) ([a4f3492](https://github.com/cubrid-lab/cubrid-mcp-server/commit/a4f34922cc17a784be810bc44d91f0d592dc1364))
-* preserve composite PK order and make the FastMCP canary reach pytest ([#198](https://github.com/cubrid-lab/cubrid-mcp-server/issues/198)) ([3f9b97e](https://github.com/cubrid-lab/cubrid-mcp-server/commit/3f9b97ede33e62a27187693dc50333d09016b91b))
-* regenerate demo GIF — 8fps, 800x450, 10s ([#167](https://github.com/cubrid-lab/cubrid-mcp-server/issues/167)) ([16fba7e](https://github.com/cubrid-lab/cubrid-mcp-server/commit/16fba7e15a35b7866826f5b8afae4d67aecc0916))
-* remove the duplicate environment field from the bug report form ([#190](https://github.com/cubrid-lab/cubrid-mcp-server/issues/190)) ([825d736](https://github.com/cubrid-lab/cubrid-mcp-server/commit/825d7368aa74234dce578647cb0b687ee6e28df5))
-* **server:** keep execute_query read-only when CUBRID_MCP_READONLY=0 ([#249](https://github.com/cubrid-lab/cubrid-mcp-server/issues/249)) ([f59308c](https://github.com/cubrid-lab/cubrid-mcp-server/commit/f59308cc07cbdb830910d8cbd350862c645ee978))
+- Reads now end their transactions so later calls see fresh data and release locks. Broken cursors, failed rollbacks and failed trace cleanup discard the shared session. Reconnecting also refreshes the cached serial-column name. (#200, #246, #269)
+- Composite primary keys preserve declared key order. Class hierarchy lookups resolve stored table names case-insensitively. Query plans accept SQL with leading comments. (#203, #252)
+- Startup validates required host, user and database names, broker ports (1–65535), and positive finite query timeouts for default and named connections. Empty passwords remain valid. (#184, #193, #194)
 
 ### Security
 
-- **Prompt arguments are explicitly marked as untrusted data** — `optimize_query`, `migrate_from_mysql`, `safe_data_analysis` and `write_cubrid_sql` now use the same labeled fence as other prompts, with a fence longer than any backtick run in the input. Protocol tests check every registered prompt that accepts arguments, including adversarial input. This is a prompt-injection guardrail, not an authorization boundary; tool, SQL-safety and audit behavior is unchanged. ([#252](https://github.com/cubrid-lab/cubrid-mcp-server/pull/252), by @yeongseon)
-- **Connection errors no longer expose host or database details to clients** — `connect()` returns the fixed error `failed to connect to CUBRID`, `health_check` returns an exception class name, and non-timeout driver errors in `exclusive()` (used by `explain_query`) are sanitized. Operators who relied on raw error text must consult the stderr logs, which retain host, port, database and driver cause. Tool signatures, SQL safety, timeouts and audit behavior are unchanged. ([#248](https://github.com/cubrid-lab/cubrid-mcp-server/pull/248), by @yeongseon)
+- Read-only keyword checks supplement database privileges. Use a dedicated least-privilege account. The plan tool executes the supplied read under tracing and rolls back. Prompt arguments are marked as untrusted data. Connection and health-check errors hide database and host details from clients. (#248, #249, #252)
 
 ### Documentation
 
-- **`main` branch protection documented (#224)** — `CONTRIBUTING.md` now describes the protection baseline for `main`: pull request required, `ci-gate` and `PR title` as required checks, no deletion or force push, no required human or code-owner approval, and no bypass actor, with the reason each release and Dependabot workflow works under it. `RELEASING.md` lists it among the repository settings the release flow relies on.
-- **Security model wording, DDL rationale and `explain_query` semantics (#237)** — `SECURITY_MODEL.md`, `SECURITY.md`, README and their Korean pages now state that the SQL keyword checks are a guardrail and defense-in-depth, not a security boundary: the primary control is a dedicated least-privilege database account (`SELECT` only on the tables the model needs; do not reuse `dba` or the owner account; keep the account to the minimum privileges required, with no DDL rights). Absolute claims the code does not guarantee were removed. The DDL exclusion no longer says CUBRID auto-commits DDL: the server runs pycubrid with autocommit off, and on CUBRID 10.2, 11.2 and 11.4 DDL is rolled back if not committed, so DDL is excluded because `execute_write` is a DML tool and `execute_query` is read-only. `explain_query` is documented (docs and tool docstring) as executing the statement under `SET TRACE ON` and rolling back as best-effort cleanup. The agent guide, `safety.py` comment and tool docstring no longer claim DDL auto-commits, and the Korean `TOOLS.md` prompt table now lists all nine prompts.
-- **README, TOOLS, `llms.txt` and the registry manifest aligned with the server (#242)** — README lists all 9 prompts; the resource tables give the MIME type of each resource (`text/markdown` for the guides, `application/json` for schema resources); `llms.txt` now covers `health_check`, `execute_write`, resources and prompts; `.mcpb/server.json` marks `CUBRID_HOST`/`USER`/`PASSWORD`/`DATABASE` required as `config.py` does, lists the `CUBRID_MCP_*` settings and `CUBRID_CONNECTIONS`, and describes 11 read-only tools plus the opt-in `execute_write`; `MULTI_CONNECTION.md` documents that schema resources always use the `default` connection. A new test compares the registered tool, prompt and resource names with `TOOLS.md`.
-- **CHANGELOG cleaned up before the next release (#241)** — entries that shipped in the `v0.4.0` tag (the `list_serials` CUBRID 11.4 fix, the 11.2 + 11.4 integration matrix, #150) moved from `[Unreleased]` into `[0.4.0]`, duplicate `### CI` and `### Documentation` headings in `[Unreleased]` were merged, a stale test count was dropped, and the `prepare-release.yml` header comment no longer claims to be identical to the sibling repositories. `[0.2.0]` carries a note that no `v0.2.0` tag exists (no tag was created or moved).
-- **Reproducible third-party license inventory; FastMCP range corrected (#218)** — `THIRD_PARTY_LICENSES.md` described the direct dependency as `fastmcp>=3.0,<4` while `pyproject.toml` allows `>=3.0,<5`; a direct-dependency table now shows the allowed ranges from `pyproject.toml` separately from the versions observed in the snapshot (FastMCP 4.0.11). The runtime (70 packages) and `.[dev]` (37 additions) inventories are regenerated in fresh environments at a recorded commit, Python and OS by `scripts/generate_third_party_licenses.py` (shared with pycubrid and sqlalchemy-cubrid), with a **Required by** column attributing each transitive package to what pulls it in. Every runtime package is permissive; MPL-2.0 (`certifi`, `pathspec`) now appears only in the dev toolchain and is classified as weak file-level copyleft instead of under a blanket "no copyleft" statement, and docutils' GPL classifier is resolved from its own `COPYING`. `tests/test_third_party_licenses.py` fails when the documented ranges disagree with `pyproject.toml`, a declared dependency is missing or outside its range (exact `==` pins are checked for presence only), a row has no parent or the dev table repeats a runtime package, or a category disagrees with the generator; `scripts/ci_scope.py` now routes `THIRD_PARTY_LICENSES.md` changes to the unit lane that runs it. The package contract is unchanged.
-- **Durable security support wording and review routing (#224)** — `SECURITY.md` states that only the latest published release receives security fixes, replacing the stale 0.2.x early-development note; email remains the private reporting channel. `.github/CODEOWNERS` requests maintainer review for release, CI-policy, configuration and SQL-safety/write-mode/audit/protocol files. ROADMAP current-state prose is refreshed.
-- **PyPI badge added to README** — version badge linking to https://pypi.org/project/cubrid-mcp-server/
-- **Demo GIF embedded in README** — programmatic MCP server interaction showing initialize → tools list → read-only whitelist.
-- **CUBRID Skills — domain knowledge + expert prompts (#162)** — the server now ships with a knowledge layer so LLM clients can use CUBRID effectively without prior CUBRID expertise: (1) server instructions sent on connect (CUBRID dialect primer), (2) enriched tool descriptions with CUBRID-specific hints (LIMIT syntax, SHOW TRACE, USING INDEX), (3) five domain-knowledge resources (`cubrid://agent-guide` + 4 topic guides on sql-dialect/types/performance/collections), (4) five expert prompts (`optimize_query`, `migrate_from_mysql`, `explore_unknown_db`, `safe_data_analysis`, `write_cubrid_sql`). 10 new tests. Oracle-validated design.
-- **Oracle post-implementation review fixes**: corrected LIMIT syntax claim (comma form is valid), acknowledged NOW()/CURRENT_DATE as supported aliases, corrected SERIAL nomenclature (objects not types), replaced undocumented collection methods with standard operators, hedged performance claims, added 'for human approval — do not execute' guardrails to DDL suggestions, distinguished read-only vs DML validation in write_cubrid_sql prompt. 5 regression tests added (284 total).
-- **한국어 문서 페이지 (#160)** — 사이트 문서 5개 페이지(quickstart·TOOLS·보안 모델·멀티커넥션·문제 해결)의 한국어 번역을 `docs/ko/`에 추가하고 Project → Translations → 한국어 문서로 노출. 페이지 번역은 경고 수준 동기화(README.ko의 하드 게이트는 유지).
-- **Korean docs governance** — `docs/README.ko.md` carries a sync marker, and docs-sync gained a `translation-sync` job that fails a PR when `README.md` changes without the translation changing (escape hatch: the `translations-deferred` label).
-- **Docs site information architecture unified across the ecosystem** — nav reorganized to the shared six-tab skeleton (Home / Getting Started / Usage / Reference / Operations / Project): Tools and Multi-Connection under Usage, Security Model under Reference, 한국어 under Project → Translations; homepage gains an Ecosystem section linking the three sibling sites.
-- **Community files**: bug/feature issue templates (adapted from the siblings, with an MCP-specific environment field: server/Python/CUBRID/client versions), `SUPPORT.md`, and `CODE_OF_CONDUCT.md` — the repo previously relied on org-level fallbacks only. README gains the docs-site badge matching pycubrid and sqlalchemy-cubrid.
-- README gains a **Related Projects** section linking pycubrid, sqlalchemy-cubrid, and cubrid-cookbook-python, matching the sibling packages' READMEs — every cubrid-lab PyPI page now leads to the runnable examples.
+- Korean guides cover setup, tools, security, multiple connections and troubleshooting. The [detailed tagged changelog](https://github.com/cubrid-lab/cubrid-mcp-server/blob/v0.5.0/CHANGELOG.md) records additional documentation, release tooling and test changes. (#161, #273)
 
-* add issue templates, SUPPORT.md, Code of Conduct, docs badge ([#157](https://github.com/cubrid-lab/cubrid-mcp-server/issues/157)) ([ff1d408](https://github.com/cubrid-lab/cubrid-mcp-server/commit/ff1d40809684aa6768e9597843079627dc184cfe))
-* add PyPI version badge to README ([#168](https://github.com/cubrid-lab/cubrid-mcp-server/issues/168)) ([0bc0ca9](https://github.com/cubrid-lab/cubrid-mcp-server/commit/0bc0ca9adbceadeac6270310af47393edf5a960c))
-* add Related Projects section linking the cubrid-lab Python stack ([#155](https://github.com/cubrid-lab/cubrid-mcp-server/issues/155)) ([33b9892](https://github.com/cubrid-lab/cubrid-mcp-server/commit/33b9892f3f0631d53c94261f005e3e35110a266d))
-* **agents:** add issue size-label convention to AGENTS.md ([#172](https://github.com/cubrid-lab/cubrid-mcp-server/issues/172)) ([33303e5](https://github.com/cubrid-lab/cubrid-mcp-server/commit/33303e50e71a0888cb3130abaec3a6ef38009c53))
-* **agents:** align ownership, contributor and review guardrails ([#225](https://github.com/cubrid-lab/cubrid-mcp-server/issues/225)) ([724de18](https://github.com/cubrid-lab/cubrid-mcp-server/commit/724de18fc8f0c84f4dde9142aafdeb1e73ad8adb)), refs [#222](https://github.com/cubrid-lab/cubrid-mcp-server/issues/222)
-* **agents:** require priority and size labels when filing issues ([#187](https://github.com/cubrid-lab/cubrid-mcp-server/issues/187)) ([d177ab2](https://github.com/cubrid-lab/cubrid-mcp-server/commit/d177ab27ce4a564256356fd360fc888b5472a2db))
-* align security model, docs and changelog with the server ([#253](https://github.com/cubrid-lab/cubrid-mcp-server/issues/253)) ([0649c53](https://github.com/cubrid-lab/cubrid-mcp-server/commit/0649c53d59688b5aa805b4eb83826f16c2ce620a))
-* align the closing-guard wording with sqlalchemy-cubrid ([#277](https://github.com/cubrid-lab/cubrid-mcp-server/issues/277)) ([e7eece8](https://github.com/cubrid-lab/cubrid-mcp-server/commit/e7eece86adc913496d86c3c6915a90c48814fd44))
-* correct the older closing-guard CHANGELOG notes ([#278](https://github.com/cubrid-lab/cubrid-mcp-server/issues/278)) ([c917df4](https://github.com/cubrid-lab/cubrid-mcp-server/commit/c917df4e920dd68e906439a83a7ea226906e1881))
-* embed demo GIF in README ([#166](https://github.com/cubrid-lab/cubrid-mcp-server/issues/166)) ([179b91d](https://github.com/cubrid-lab/cubrid-mcp-server/commit/179b91d1265e0a3b85a45e8f0762b067df4794b9))
-* Korean site pages — docs/ko/ (5 pages) ([#161](https://github.com/cubrid-lab/cubrid-mcp-server/issues/161)) ([2db0059](https://github.com/cubrid-lab/cubrid-mcp-server/commit/2db00590f59ac4d31a4bd46030733d33d6b93396))
-* **licenses:** reproducible inventory and the real FastMCP range ([#233](https://github.com/cubrid-lab/cubrid-mcp-server/issues/233)) ([7828861](https://github.com/cubrid-lab/cubrid-mcp-server/commit/7828861e21f94fb07fc21f08a092ad55f6a67f67))
-* pin cookbook smoke-test fallback to the exact release ([#196](https://github.com/cubrid-lab/cubrid-mcp-server/issues/196)) ([959b6b7](https://github.com/cubrid-lab/cubrid-mcp-server/commit/959b6b7481438f5e23079bf4c3f22f5c83299593))
-* **repo:** document the main branch protection baseline ([#266](https://github.com/cubrid-lab/cubrid-mcp-server/issues/266)) ([bf288a0](https://github.com/cubrid-lab/cubrid-mcp-server/commit/bf288a061fac9ae0f18ad0d209ed70df744bc7f5))
-* **review:** separate Oracle and GitHub review requirements ([#265](https://github.com/cubrid-lab/cubrid-mcp-server/issues/265)) ([4763bfc](https://github.com/cubrid-lab/cubrid-mcp-server/commit/4763bfc1f268c20d0ae6d342220ab1deeb1e478a))
-* **site:** unified six-tab IA, translations group, ecosystem links ([#158](https://github.com/cubrid-lab/cubrid-mcp-server/issues/158)) ([c086826](https://github.com/cubrid-lab/cubrid-mcp-server/commit/c086826fb30b2800b9fb969ee74de34fad479026))
-* translation sync markers + translation-sync CI check ([#159](https://github.com/cubrid-lab/cubrid-mcp-server/issues/159)) ([eb66e09](https://github.com/cubrid-lab/cubrid-mcp-server/commit/eb66e0961dcb4b7b894cbc4794e32ce675db9a8d))
-
-### CI
-
-- **The closing guard skips a multi-line link reference definition** — CommonMark
-  lets a definition's destination and title run on to later lines, so `Closes`, a
-  `[a]:` line, an indented `/target` line and then `owner/repo#N` still renders
-  nothing between the keyword and the reference. The gap walk now reaches every
-  later line end of the paragraph after a definition line, up to a blank line, which
-  can only add blocking; each line end is scanned once per check. Copilot found this
-  in cubrid-lab/sqlalchemy-cubrid#822; `pr-title.yml` stays byte-identical across
-  pycubrid, sqlalchemy-cubrid, cubrid-mcp-server and cubrid-cookbook-python.
-- **Generated issue references are written as "refs", not "closes", in `CHANGELOG.md` and the
-  release PR body** — release-please 17.6.0 renders every issue trailer in a commit's final
-  footer block as `, closes [#N](…)`, so a commit that only said `Refs #N` was listed as
-  closing that issue, and GitHub read the release PR body as closing it on merge.
-  `scripts/compose_release_changelog.py` (shared byte for byte with sqlalchemy-cubrid,
-  cubrid-lab/sqlalchemy-cubrid#820 and cubrid-lab/sqlalchemy-cubrid#821) now rewrites generated
-  references to `, refs [#N](…)` on generated entry lines outside code blocks, and the
-  **Prepare release** workflow applies the same rewrite to the release PR body right after
-  release-please updates it; no permission changes (#280).
-- **The closing guard catches a closing keyword used as link text** —
-  `[Closes](url) owner/repo#N` renders as "Closes owner/repo#N", but the gap after
-  the keyword stopped at `]`. The `PR title` check now crosses a link's `]`,
-  `](destination)` or `][label]`, and also a quoted continuation line, an image's
-  alt text and a link reference definition line, each of which renders nothing
-  between the keyword and the reference. Scanning stays linear in the body length,
-  so adversarial link syntax at GitHub's 65,536-character limit stays well under the
-  tests' 5-second timeout. The fix came from Copilot's review of
-  cubrid-lab/pycubrid#849, and `pr-title.yml` is again byte-identical across
-  pycubrid, sqlalchemy-cubrid, cubrid-mcp-server and cubrid-cookbook-python.
-- **The closing guard also checks the PR title and commit messages, and owners with
-  an underscore** — the PR title and the PR's commit messages make up the squash
-  commit, so the `PR title` check now reads them too, as plain text: Markdown code
-  does not hide a keyword there, and each commit message is checked on its own. The
-  job lists the commits with `gh api`, using a token that can only read pull
-  requests (the job has `pull-requests: read`; the workflow-level permissions stay
-  empty), and fails when a PR has 250 or more commits, because GitHub lists only
-  250. A test pins that step. Owners with an underscore, as Enterprise Managed Users
-  have (`alice_acme/repo#N`), are now matched in references and links. The job setup
-  and these checks come from pycubrid's guard (cubrid-lab/pycubrid#845); code-block
-  and comment handling of the PR body is unchanged; an underscore inside a word is
-  no longer read as emphasis, so underscore owners are matched there too.
-  cubrid-cookbook-python (cubrid-lab/cubrid-cookbook-python#294) and
-  sqlalchemy-cubrid (cubrid-lab/sqlalchemy-cubrid#818) have the same change.
-- **The PR-body closing guard catches emphasized, linked, escaped and split
-  closures, and fails closed where Markdown structure is uncertain** — the
-  `PR title` check now rejects:
-  - emphasis or HTML around the keyword or the reference (`**Closes**`, `*Fixes*`,
-    `__Resolves__`, `Closes **owner/repo#N**`, `<b>Closes</b>`), a keyword split by
-    markup (`Close**s**`), and inline comments, processing instructions or CDATA
-    between the keyword and the reference;
-  - `http://`, `www.` and scheme-less `github.com/` issue URLs, autolinks, backslash
-    escapes (`\#`), HTML entities (`&#35;`, `&nbsp;`), a backslash line break,
-    leading zeros, and a foreign issue listed after another one
-    (`Closes #1, owner/repo#2`);
-  - a closing keyword followed by a link (`[text](…)`, `[text][label]`, `<a href>`)
-    when the body links any foreign issue, absolute or relative, since the link
-    text hides its target. This case has its own error message.
-
-  Only fenced and indented code blocks and HTML comment blocks are ignored. Inline
-  code and inline comments are scanned, because hiding them needs inline parsing
-  that link destinations, HTML attributes and autolinks can defeat. Once a fence
-  appears where its extent is unknown (in a list item, a block quote, after a list
-  marker, inside raw HTML, on an indented line, or as a line that only looks like a
-  fence), no later fence or comment is hidden, so a closing fence can never be
-  misread as an opener. Raw HTML blocks end where CommonMark ends them, and any
-  other line starting with a tag is treated as raw HTML until a blank line. Comments
-  after anything that may start an HTML tag are scanned, a comment also ends at
-  `--!>`, and after a raw-text element such as `<textarea>` or `<select>` the rest
-  of the body is scanned. Lines split only at CR and LF, a leading byte order mark
-  is dropped, and only spaces and tabs count as blank or indentation. A heading,
-  block quote, fence, thematic break or comment block directly under a list item now
-  ends the list, so indented code after it is ignored instead of blocking the PR.
-  Footnote text is treated like list text. A very long issue number is reported
-  instead of crashing the check, and long adversarial bodies stay fast at GitHub's
-  65,536-character limit. This is the same guard, with the same regression cases, as
-  sqlalchemy-cubrid (cubrid-lab/sqlalchemy-cubrid#816) and cubrid-cookbook-python
-  (cubrid-lab/cubrid-cookbook-python#293). A test pins the guard block's SHA-256 so
-  every copy changes together. `CONTRIBUTING.md` describes when code and comment
-  blocks are still checked.
-- **The PR-body closing guard keeps list context after a lazy continuation line** — a
-  list item followed by an unindented continuation line, a blank line and an
-  indented `Closes other/repo#N` is still list text on GitHub, so the `PR title`
-  check must scan it. The guard previously ended the list context at the
-  continuation line and skipped the closure as indented code. The list context
-  now ends only at an unindented paragraph that follows a blank line. The
-  regression suite gains this case. (Superseded in part by the entry above: a
-  heading, block quote, fence, thematic break or comment block directly under a
-  list item now ends the list.)
-- **PRs cannot directly auto-close another repository's issue** — the existing
-  required `PR title` check rejects foreign closing keywords in PR-body text while
-  allowing `Closes #N` for local issues and `Refs owner/repo#N` for genuine
-  technical dependencies. The PR body is inert data and the validator uses no
-  checkout or token permissions. `Closes: owner/repo#N` is caught too. (Superseded
-  in part by the entries above: the job now has a `pull-requests: read` token to
-  list the commit messages, and the PR title and commit messages are checked too.)
-  The guard is a best-effort line scanner, not a full Markdown parser: fenced,
-  indented code and HTML comments are ignored in one pass, so a comment opener
-  inside a fence cannot hide a later closure. (Superseded in part by the entry
-  above: inline code and inline comments are now scanned.) Indented text in a list
-  item is always scanned, and fences inside block quotes or list items are not
-  recognized, so either may block a PR but never lets a closure through.
-  Repository-local issue and PR templates document ownership.
-- **The cookbook verifies the built wheel before it is published
-  (cubrid-lab/cubrid-cookbook-python#240)** — `release.yml` gains
-  `verify-candidate`, which calls the cookbook smoke test in candidate mode on the
-  `release-dist` wheel of the same run (exact file set and SHA-256 checked against
-  the `build` job's `sha256` output), and `require-candidate`, which requires
-  `status == success`, `evidence == candidate artifact`, installed == requested ==
-  the release version and the verified digest == the built wheel's digest, and
-  whose downloaded candidate report must name this package, request, run and
-  repository,
-  `release-dist`, the release commit and the build's file map. `publish` needs
-  `require-candidate` and now also checks `dist/` and
-  `release-meta/` against the `build` job outputs `sha256` and the new
-  `meta_sha256` (`scripts/verify_dist.py`) before tagging. The gate is never
-  skipped after a successful build, `resume` included: builds are not
-  reproducible, so every run that publishes verifies its own bytes (a
-  `gh run rerun --failed` of the same run keeps its earlier verification). A
-  `dry-run` dispatch now verifies the freshly built wheel instead of the
-  already-published version; the post-publication `verify-cookbook` is
-  unchanged. Both cookbook calls use one pin, moved from `32e80c6` to `98866c2`,
-  the same pin as pycubrid and sqlalchemy-cubrid. The candidate's drivers still
-  come from PyPI. No runtime change.
-- **The PyPI duplicate guard uses `hashlib.file_digest()` (#220)** —
-  `scripts/pypi_duplicate_guard.py` hashes `dist/` files with the Python 3.11 stdlib
-  helper instead of a hand-written chunked read loop; the digests are the same. The
-  pycubrid and sqlalchemy-cubrid copies get the same change. No server change.
-- **CI installs dependencies with a pinned uv (#229)** — the `lint-and-test`, `integration`, `lowest-direct` and `changelog-lint` jobs in `ci.yml` and the `integration-full` job install with `uv pip install --system` instead of `pip install`, after `astral-sh/setup-uv` v10.2.0 (pinned to its commit SHA, uv `0.12.17`) set up with the job's `python-version` and a per-job cache (`cache-suffix: ${{ github.job }}`, `enable-cache: auto` in the release-called `integration-full.yml`). Each install step logs `uv pip freeze --system`. pip and uv resolve the same `.[dev]` package set (107 packages on Python 3.12, 110 on 3.11, checked locally); `setup-python`'s unused pip cache is dropped. `release.yml` and `release-please.yml` (build tooling and the wheel/sdist smoke venvs), `docs.yml` and `upstream-canary.yml` keep pip. Matches cubrid-lab/pycubrid#763/#766 and cubrid-lab/sqlalchemy-cubrid#750/#752; `tests/test_workflow_installs.py` pins the setup. No runtime change.
-- **Workflow edits other than `ci.yml` select the unit lane instead of live CUBRID (#232)** — `scripts/ci_scope.py` mapped `.github/workflows/*` (except `ci.yml`) to Python 3.11/3.12/3.14 plus CUBRID 11.2 + 11.4, but the live lanes only run `ci.yml`'s own `integration` job and cannot detect anything about another workflow. Those edits now select the representative unit lane (Python 3.12) only, plus `lowest-direct` and the endpoint lanes only when `pyproject.toml` also changes; `ci.yml` edits keep the full tier. A workflow-only PR starts no CUBRID container, and the workflow-contract tests all run in the unit lane. CONTRIBUTING gains a per-workflow impact table; `integration-full.yml` and `upstream-canary.yml` edits stay validated by a manual dispatch on the PR head, linked from the PR. `tests/test_workflow_path_impact.py` fails if any test module that reads a workflow file carries the `integration` marker.
-- **Release PRs are prepared by release-please, matching pycubrid and sqlalchemy-cubrid (#254)** — the manual `prepare-release.yml` dispatch is removed. On every push to `main` (or a manual dispatch), `.github/workflows/release-please.yml` ("Prepare release") runs the pinned `googleapis/release-please-action` v5.0.0 in PR-only mode (`skip-github-release: true`), proposes the next version from Conventional Commits (`release-please-config.json`, `.release-please-manifest.json`, bootstrapped at the `v0.4.0` commit; pre-1.0, `bump-minor-pre-major` makes a breaking change propose the next minor version, and 1.0.0 needs an explicit `Release-As: 1.0.0`), bumps `__version__` and both `.mcpb/server.json` versions, and `scripts/compose_release_changelog.py` moves the curated `[Unreleased]` notes unchanged under the dated `## [X.Y.Z] - YYYY-MM-DD` section, merged with the generated notes under the standard headings, before `make release-check` and the push. `scripts/reconcile_release_labels.py` runs first and unconditionally: it marks a merged release PR `autorelease: tagged` only after `release.yml` proved the tag, the published GitHub Release and the PyPI and cookbook jobs at its merge SHA, and fails the run when a merged release is blocked instead of letting release-please abort silently. `autorelease: review` freezes a candidate under review. `release.yml` and its `release_detect.py` contract are unchanged, so merging the release PR publishes exactly as before. `scripts/prepare_release.py` stays as an offline utility without a workflow entry point. `RELEASING.md`, `CONTRIBUTING.md` and `AGENTS.md` describe the new preparation, the label lifecycle and the blocked-preparation recovery; offline tests cover the config, the composer, the reconciliation and the workflow step order. No runtime change.
-- **Cookbook release verification pinned to the cookbook SHA with the PyPI wait** — the `verify-cookbook` call in `.github/workflows/release.yml` is pinned to `32e80c6ea9ae78324f764d7b873ffb64b000ddcc` (cubrid-cookbook-python#274), the same commit in pycubrid, sqlalchemy-cubrid and cubrid-mcp-server. The cookbook now waits up to 10 minutes for PyPI to serve the exact requested version before installing, and reports what PyPI served if it times out; this fixes the 1.10.0 post-publish stale-CDN failure that blocked release-please. No runtime change.
-- **`scripts/lint_changelog.py` applies the duplicate-heading check only after the changelog cutoff** — ported from cubrid-lab/pycubrid#794 and cubrid-lab/sqlalchemy-cubrid#773. Rule 5 (a `###` heading repeated within one version) is now gated by `SECTION_POLICY_CUTOFF` like the section policy: it runs in `[Unreleased]` and in releases after 0.4.0, and released history up to 0.4.0 is never rewritten. This intentionally narrows the check added in #241, which applied to every version; the current CHANGELOG has no historical duplicates. The script now matches pycubrid's and sqlalchemy-cubrid's except for `SECTION_POLICY_CUTOFF`; `CONTRIBUTING.md` documents the cutoff.
-- **`scripts/lint_changelog.py` rejects a release header inside an open code fence** — a `## [` line while a fence is open now fails with `ERROR: Release header inside an open code fence in CHANGELOG.md`, because `scripts/extract_release_notes.py` is not fence-aware and a fenced `## [x]` would truncate the GitHub Release body, and a fence opened in `[Unreleased]` and closed in older history would hide real releases. Fenced `###` lines remain entry content. Identical to cubrid-lab/pycubrid#793 apart from `SECTION_POLICY_CUTOFF`; documented in `CONTRIBUTING.md`.
-- **GitHub Release naming and standard release-note sections** — ported from cubrid-lab/pycubrid#792 and cubrid-lab/sqlalchemy-cubrid#772. `AGENTS.md` gains a "GitHub Release Policy" section: a Release title is exactly its `vX.Y.Z` tag (drafts included), tags are never moved or recreated to fix a title, `tag_name` is resent on draft edits, stale drafts are classified against tag and PyPI history and changed only with maintainer approval, and release notes come from the CHANGELOG with standard `###` sections. `release.yml` keeps creating Releases with `--title "$TAG"` and, on resume or recovery, fails closed through the new `scripts/check_release_title.py` when an existing draft or published Release has another title; it never renames one. `scripts/extract_release_notes.py` appends exactly one `**Full Changelog**` compare link to the unchanged CHANGELOG section (none for the first release or when the section already has a compare link). `scripts/lint_changelog.py` requires the standard headings (Upgrade notes, Added, Changed, Deprecated, Removed, Fixed, Security, Performance, Documentation, CI, Tests), once each, in that order and with content, for `[Unreleased]` and releases after 0.4.0 (`SECTION_POLICY_CUTOFF`); 0.4.0 and older keep their historical headings, and the duplicate-heading check of #241 still applies to every version. The `[Unreleased]` sections were reordered to the standard order; no entry changed. No runtime change.
-- **Cookbook release verification pinned to the shared cookbook SHA** — the `verify-cookbook` call to `cubrid-cookbook-python`'s `smoke-test.yml` in `.github/workflows/release.yml` is pinned to `bd6749093813d3a447f993fec72ac733adbeae63`, the same commit as the other two package repositories (pycubrid, sqlalchemy-cubrid, cubrid-mcp-server). Since the previous pin the cookbook adds the Python 3.11 cell on release calls (`Smoke Tests (CUBRID 11.4, Python 3.11)`), so the release verification report now needs all three cells (11.2/3.12, 11.4/3.12, 11.4/3.11). `RELEASING.md` lists the third job. No runtime change.
-- **`scripts/lint_changelog.py` rejects duplicate subsection headings (#241)** — a `###` heading repeated within one version section (for example two `### CI` blocks) now fails the changelog lint.
-- **CI/CodeQL concurrency, grouped Dependabot updates and pinned docs tools (#243, #244, #245)** — `ci.yml` and `codeql.yml` now cancel a superseded `pull_request` run when a newer commit is pushed; `main`, release and scheduled runs use a unique group per run and are never cancelled or replaced while queued. The fail-closed `ci-gate` is unchanged (a cancelled lane still fails it). Dependabot groups dev tools (`pytest*`, `pre-commit`, `tox`, `build`, `twine`) and GitHub Actions into one minor/patch PR each, with the exact-pinned `ruff` and `mypy` in their own groups, keeping major updates and the runtime dependencies `fastmcp`, `pycubrid` and `sqlparse` separate. `docs.yml` installs `mkdocs`, `mkdocs-material` and `pymdown-extensions` from the pinned `docs-tools/requirements.txt` instead of unpinned, and Dependabot updates those pins; `docs.yml` now also builds with `mkdocs build --strict` on pull requests touching docs inputs (no deploy, read-only permissions; Pages/OIDC permissions moved to the deploy job). `tests/test_ci_policy.py` asserts all three. No runtime change.
-- **Tiered PR, main and compatibility validation (#223)** — a `classify` job (`scripts/ci_scope.py`) maps the event and changed paths to explicit scopes, and only the selected lanes run. Docs/metadata-only PRs start no unit job and no CUBRID container; ordinary runtime/test PRs run one Python 3.12 unit lane and one CUBRID 11.4 live lane; connection/catalog changes add CUBRID 11.2; workflow and dependency-metadata changes run the Python 3.11/3.12/3.14 and CUBRID 11.2/11.4 endpoints (plus `lowest-direct` for `pyproject.toml`); pushes to `main` and CI-policy changes run all of those. Codecov uploads from 3.12. The required `ci-gate` now fails on a failed classification and on any failed, cancelled or unexpectedly skipped lane — a lane may be skipped only when the classification says it does not apply (previously a failed path filter silently skipped integration). `integration-full.yml` no longer runs the 16-cell Python × CUBRID matrix daily: it runs in full weekly (Sunday) and on dispatch, runs only the oldest/newest corners (3.11 × 10.2, 3.14 × 11.4) Monday–Saturday, and still runs in full, fail-closed, as the release gate. Measured on recent runs: docs-only PR 8 → 3 jobs, ordinary runtime PR 10 → 5 jobs (2 → 1 CUBRID), scheduled matrix ≈133 → ≈44 billed runner-minutes per week. No runtime, SQL-safety, write-mode, audit or release-flow change.
-- **FastMCP canary now reaches pytest (#185)** — `upstream-canary.yml` installed `"fastmcp@latest"`, which pip parses as a direct-URL requirement (`Invalid URL 'latest'`), so the job failed at install and its tests were always skipped. It now runs `pip install --upgrade --force-reinstall fastmcp`, prints the resolved version, then runs the unit tests. The lane explicitly tracks the latest **stable** release (no `--pre`); the stale `<4` pin comment is corrected to the actual `>=3.0,<5` range. The job stays advisory (`continue-on-error: true`).
-- Release workflow unified with pycubrid and sqlalchemy-cubrid: new `RELEASING.md`;
-  `make release` replaced by the read-only `make release-check VERSION=x.y.z` (which also
-  checks the `.mcpb/server.json` versions); `publish-pypi.yml` is manual-dispatch only,
-  requires the GitHub Release + SBOM, and dispatches the cookbook smoke test after a
-  successful publish (replacing `notify-cookbook.yml`).
-- **PyPI publish fails closed on duplicate files (cubrid-lab/sqlalchemy-cubrid#566)** —
-  `publish-pypi.yml` no longer passes `skip-existing: true`. The new stdlib-only `scripts/pypi_duplicate_guard.py`
-  compares the SHA-256 of every verified file with the file PyPI already serves under the
-  same name: an identical file (a partial upload recovered with `gh run rerun --failed`)
-  is dropped from the upload, and a different hash or an unreachable PyPI fails the job.
-  `RELEASING.md` documents the bounded recovery; offline tests cover the guard.
-- **CI: releases happen automatically when a reviewed release PR is merged (#204)** —
-  ported from cubrid-lab/pycubrid#540. `prepare-release.yml` opens the
-  `chore: release vX.Y.Z` PR (moves `[Unreleased]` into a dated section, bumps
-  `__version__` and both `.mcpb/server.json` versions, runs `make release-check`). On every
-  push to `main`, the new `release.yml` decides from git facts only
-  (`scripts/release_detect.py`: version changed against the first parent, dated CHANGELOG
-  section, tag absent or at the same commit) and then runs, pinned to the merge SHA:
-  release check, the full `integration-full.yml` matrix (now also a `workflow_call`
-  workflow, no longer run on tag pushes), one build with SHA-256 hashes, the annotated
-  tag, a draft GitHub Release with SBOM, the PyPI upload through the duplicate guard, and
-  the cookbook verification of that exact version, with one run summary. The cookbook
-  smoke test runs inside the release run as a reusable workflow pinned to a cookbook
-  commit, so it needs no cross-repository token or secret; the release fails unless it
-  reports the requested version installed (#206).
-  `create-release.yml` and the manual `publish-pypi.yml` are removed; a narrow recovery
-  dispatch (`resume`, `verify-only`, `dry-run`) remains. The CHANGELOG stays hand-curated.
-  This supersedes the `create-release.yml` and `publish-pypi.yml` details in the entries
-  above; the duplicate guard and the `.mcpb/server.json` check in `make release-check` stay.
-- **create-release.yml: dropped `--target` from `gh release create`** — with an already-pushed tag (the normal tag-push trigger) `--verify-tag` already guarantees the tag exists, and passing `target_commitish` for an existing tag makes the Releases API return `422 Validation Failed`, so the first tag-triggered run of this workflow always failed. Verified live by the v0.4.0 tag attempt in cubrid-mcp-server.
-
-### Tests
-
-- **Release-please push guards are pinned (cubrid-lab/pycubrid#801)** —
-  `tests/test_release_workflows.py` now asserts the exact, ordered guards of
-  `release-please.yml`: the push is directly preceded by the stale-main `exit`
-  and the `autorelease: review` re-check, the compose step starts with
-  `set -euo pipefail`, the branch `case` guard runs before checkout and is
-  followed by the generation-time stale-main `exit`, the freeze step counts the
-  exact `autorelease: review` label, and the checkout keeps
-  `persist-credentials: false`. Removing or weakening any of them now fails a
-  test; before, these mutations passed. `RELEASING.md` gains the recovery row
-  for abandoning a merged release (remove `autorelease: pending`, never add
-  `autorelease: tagged`), and the blocked-preparation steps say to skip waiting
-  for a green publisher run in that case. Test and docs only; the server and
-  workflows are unchanged.
-- **Live shared-session concurrency regression (#211)** — two simultaneous in-process tool calls now verify that `execute_query` waits while `explain_query` owns the real `SET TRACE` context on the cached Database connection. The test checks distinct responses, connection reuse and closure of every real cursor, including trace cleanup. It exercises the existing serialized RLock model, not MCP stdio concurrency, a connection pool or per-request transaction isolation. No runtime change.
+**Contributors:** @yeongseon, @Srikanthmadhan, @xuu33030 and @soyeladice-svg. First merged contributions came from @Srikanthmadhan (#183, empty table selections), @xuu33030 (#184, timeout validation) and @soyeladice-svg (#193, broker port validation).
 
 ## [0.4.0] - 2026-09-09
 
