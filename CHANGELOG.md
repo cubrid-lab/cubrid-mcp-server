@@ -674,6 +674,8 @@ This release improves PyPI installation, documentation and release verification,
 
 - **Broader real-database coverage** — Live integration checks now cover CUBRID 11.2 and 11.4; coverage results are also published to Codecov ([PR #148](https://github.com/cubrid-lab/cubrid-mcp-server/pull/148)) by @yeongseon; ([PR #147](https://github.com/cubrid-lab/cubrid-mcp-server/pull/147)) by @paikend.
 
+**Contributors:** @yeongseon and @paikend.
+
 ## [0.3.1] - 2026-09-02
 
 This patch fixes the targeting and permission checks of `execute_write` for named database connections and makes connection-specific audit and write settings work as intended. Users of v0.3.0 multi-database write mode should upgrade.
@@ -681,6 +683,8 @@ This patch fixes the targeting and permission checks of `execute_write` for name
 ### Fixed
 
 - **Named write target and permissions** — `execute_write(connection=...)` now uses the selected database instead of always using `default`; write permission is checked against the *selected* connection. The write tool is registered when any connection opts in. Each connection's `CUBRID_<NAME>_MCP_WRITE` and `CUBRID_<NAME>_MCP_AUDIT_LOG` settings take effect independently, and writes are included in audit logs ([#136](https://github.com/cubrid-lab/cubrid-mcp-server/issues/136), [#137](https://github.com/cubrid-lab/cubrid-mcp-server/issues/137), [PR #138](https://github.com/cubrid-lab/cubrid-mcp-server/pull/138)) by @yeongseon.
+
+**Contributors:** @yeongseon.
 
 ## [0.3.0] - 2026-09-01
 
@@ -713,6 +717,8 @@ This release adds schema Resources, MCP Prompt templates, named database connect
 ### Documentation
 
 - **Contributor and project guides** — Added `ROADMAP.md` and repository-local `CONTRIBUTING.md` with development and CI instructions ([PR #121](https://github.com/cubrid-lab/cubrid-mcp-server/pull/121), [PR #122](https://github.com/cubrid-lab/cubrid-mcp-server/pull/122)) by @yeongseon.
+
+**Contributors:** @yeongseon, @paikend and @SHIL0018. @SHIL0018 made a first merged contribution in #98, adding project guidance for LLM clients.
 
 ## [0.2.1] - 2026-08-06
 
@@ -750,6 +756,8 @@ This release strengthens read-only SQL validation, limits query output, improves
 
 - **Safety and renderer regressions** — Added edge-case tests for SQL safety, row rendering, values and identifier quoting; pytest now continues to report the full failure surface instead of stopping after 25 failures ([PR #31](https://github.com/cubrid-lab/cubrid-mcp-server/pull/31), #60, [PR #61](https://github.com/cubrid-lab/cubrid-mcp-server/pull/61)) by @paikend and @yeongseon.
 
+**Contributors:** @paikend and @yeongseon. @yeongseon made a first merged contribution in #61.
+
 **Full Changelog**: https://github.com/cubrid-lab/cubrid-mcp-server/compare/v0.1.0...v0.2.1
 
 ## [0.2.0] - 2026-05-15
@@ -782,3 +790,4 @@ This first release provides ten MCP tools for inspecting CUBRID tables, schema, 
 
 - **Read-only default** — The SQL safety checker limits the default query path, and the security guide recommends using a database account without write permissions; this is not a promise that every CUBRID configuration has been tested ([PR #12](https://github.com/cubrid-lab/cubrid-mcp-server/pull/12), [PR #15](https://github.com/cubrid-lab/cubrid-mcp-server/pull/15)) by @paikend.
 
+**Contributors:** @paikend (#1) made the first merged contribution.
