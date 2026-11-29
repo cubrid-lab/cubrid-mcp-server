@@ -61,9 +61,16 @@ def args(tmp_path, **changes):
     return argparse.Namespace(**options)
 
 
-def test_does_not_target_versions_without_an_existing_release() -> None:
-    assert MODULE.EARLY_TAGS == ("v0.1.0", "v0.2.1", "v0.3.0", "v0.3.1", "v0.4.0")
-    assert "v0.2.0" not in MODULE.EARLY_TAGS
+def test_inventory_matches_the_fourteen_public_tags() -> None:
+    assert len(MODULE.HISTORICAL_TAGS) == len(set(MODULE.HISTORICAL_TAGS)) == 14
+    assert MODULE.HISTORICAL_TAGS[0] == "v0.1.0"
+    assert MODULE.HISTORICAL_TAGS[-1] == "v0.8.0"
+
+
+@pytest.mark.parametrize("tag", ["v0.2.0", "v0.5.3", "v9.9.9"])
+def test_unlisted_tag_is_rejected_before_any_api_call(tmp_path, tag) -> None:
+    with pytest.raises(ValueError, match="outside the reviewed historical"):
+        MODULE.run(args(tmp_path, tag=tag))
 
 
 def test_identity_includes_assets_but_excludes_body() -> None:

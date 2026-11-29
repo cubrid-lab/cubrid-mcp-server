@@ -1,20 +1,21 @@
-# Correcting already-published early MCP Release descriptions
+# Correcting historical MCP Release descriptions
 
 This is a **separate, manual body-only repair** of an existing GitHub Release.
 It is not the normal version/tag/PyPI publisher and creates no new release.
 It may be used only after the corresponding source correction has passed an
 independent review, merged to `main`, and been inspected at a pinned commit.
 
-The five eligible descriptions are v0.1.0, v0.2.1, v0.3.0, v0.3.1 and
-v0.4.0, tracked in #531 and #540. The absent v0.2.0 tag and skipped v0.5.3
-are **not** eligible. Preserve the v0.3.0 write-target limitation and the
-v0.3.1 correction, as confirmed by the tagged code and implementing PRs.
+The allowlist covers the 14 published tags inventoried in #569, from v0.1.0
+through v0.8.0. The gaps v0.2.0 and v0.5.3 and any future versions are excluded.
+An allowlisted tag still needs its own source review and publication approval.
+For v0.3.0 and v0.3.1, preserve the write-target limitation and its subsequent
+correction as confirmed by the tagged code and implementing PRs.
 This script does not itself prove historical claims or contributor identities.
 
 ## Review and dry-run
 
-1. Finish review of the source corrections in #568 and the independent
-   14-release audit in #569. Confirm the public body and source diff for
+1. Finish independent review of the relevant source PR (#568, #626 or
+   #632–#635) and verify the release inventory tracked in #569. Confirm the public body and source diff for
    **the exact tag**, including security, upgrade, author and tag evidence.
 2. Pin the reviewed `main` SHA, use a clean checkout at that exact commit,
    and ensure the reviewed canonical release extractor is present.

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Review-gated body-only repair for five existing early MCP GitHub Releases.
+"""Review-gated body-only repair for existing historical MCP GitHub Releases.
 
 Default is a read-only diff. This is deliberately not wired to a push or
 release workflow. An authorized maintainer must arrange a serialized editing
@@ -19,7 +19,22 @@ import tempfile
 from pathlib import Path
 
 REPO = "cubrid-lab/cubrid-mcp-server"
-EARLY_TAGS = ("v0.1.0", "v0.2.1", "v0.3.0", "v0.3.1", "v0.4.0")
+HISTORICAL_TAGS = (
+    "v0.1.0",
+    "v0.2.1",
+    "v0.3.0",
+    "v0.3.1",
+    "v0.4.0",
+    "v0.5.0",
+    "v0.5.1",
+    "v0.5.2",
+    "v0.5.4",
+    "v0.5.5",
+    "v0.5.6",
+    "v0.6.0",
+    "v0.7.0",
+    "v0.8.0",
+)
 IDENTITY_FIELDS = (
     "id",
     "tag_name",
@@ -120,6 +135,8 @@ def save_backup(release: dict, tag: str, directory: Path) -> Path:
 
 
 def run(args: argparse.Namespace) -> None:
+    if args.tag not in HISTORICAL_TAGS:
+        raise ValueError("tag is outside the reviewed historical release inventory")
     if args.apply:
         if not all(
             (
@@ -202,7 +219,7 @@ def run(args: argparse.Namespace) -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--tag", required=True, choices=EARLY_TAGS)
+    parser.add_argument("--tag", required=True, choices=HISTORICAL_TAGS)
     parser.add_argument("--apply", action="store_true")
     parser.add_argument("--approved-body-only", action="store_true")
     parser.add_argument("--exclusive-edit-window", action="store_true")
