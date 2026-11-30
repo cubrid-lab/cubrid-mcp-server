@@ -245,6 +245,28 @@ def test_coerce_oversized_binary_returns_size_summary() -> None:
     assert server._coerce(data[:-1]) == base64.b64encode(data[:-1]).decode("ascii")
 
 
+@pytest.mark.parametrize("binary_type", [bytes, bytearray], ids=["bytes", "bytearray"])
+@pytest.mark.parametrize(("limit", "size"), [(3, 0), (3, 3), (3, 4), (0, 0), (0, 1)])
+def test_coerce_binary_limit_boundaries(
+    binary_type: type[bytes] | type[bytearray], limit: int, size: int
+) -> None:
+    data = binary_type(range(size))
+    expected = base64.b64encode(data).decode("ascii") if size <= limit else f"<binary {size} bytes>"
+    assert server._coerce(data, limit) == expected
+
+
+@pytest.mark.parametrize("limit", [0, 3, 256])
+def test_coerce_oversized_bytearray_never_converts_to_bytes(limit: int) -> None:
+    class NoCopyBytearray(bytearray):
+        def __bytes__(self) -> bytes:
+            # A size-only summary must not allocate a copy of the binary payload.
+            raise AssertionError("oversized bytearray was copied")
+
+    data = NoCopyBytearray(limit + 1)
+    assert server._coerce(data, limit) == f"<binary {limit + 1} bytes>"
+
+
+@pytest.mark.parametrize("binary_type", [bytes, bytearray], ids=["bytes", "bytearray"])
 @pytest.mark.parametrize(
     ("limit", "data", "expected"),
     [
@@ -255,13 +277,17 @@ def test_coerce_oversized_binary_returns_size_summary() -> None:
     ],
 )
 def test_execute_query_honors_configured_inline_binary_limit(
-    monkeypatch: pytest.MonkeyPatch, limit: int, data: bytes, expected: str
+    monkeypatch: pytest.MonkeyPatch,
+    limit: int,
+    data: bytes,
+    expected: str,
+    binary_type: type[bytes] | type[bytearray],
 ) -> None:
     class _BinaryDB:
         def fetch_many(
             self, sql: str, params: Any = None, max_rows: int | None = None
         ) -> tuple[list[tuple[Any, ...]], bool]:
-            return [(data,)], False
+            return [(binary_type(data),)], False
 
     config = replace(_TEST_CONFIG, max_inline_binary_bytes=limit)
     monkeypatch.setattr(server, "_context", single_context(config=config, database=_BinaryDB()))
