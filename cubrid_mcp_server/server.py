@@ -6,6 +6,7 @@ import argparse
 import base64
 import json
 import logging
+import math
 import os
 import sys
 import threading
@@ -692,8 +693,16 @@ def _coerce(value: Any, max_inline_binary_bytes: int = 256) -> Any:
     """Make ``value`` JSON-friendly.
 
     Binary values up to ``max_inline_binary_bytes`` (``CUBRID_MCP_MAX_INLINE_BINARY_BYTES``)
-    are returned base64-encoded; larger ones are summarized by their size.
+    are returned base64-encoded; larger ones are summarized by their size. A
+    non-finite float (NaN, +/-Infinity) is not a valid JSON number, and FastMCP
+    rejects the whole tool result when one is present, so it is returned as the
+    string ``"NaN"``, ``"Infinity"`` or ``"-Infinity"`` (the spelling ``Decimal``
+    values already use); finite floats are returned unchanged.
     """
+    if isinstance(value, float) and not math.isfinite(value):
+        if math.isnan(value):
+            return "NaN"
+        return "Infinity" if value > 0 else "-Infinity"
     if value is None or isinstance(value, (bool, int, float, str)):
         return value
     if isinstance(value, (bytes, bytearray)):

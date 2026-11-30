@@ -226,7 +226,7 @@ CUBRID `CLASS` 상속 관계 — 어느 테이블이 어느 테이블을 상속�
 - 문장 길이는 `CUBRID_MCP_MAX_SQL_LENGTH`로 제한 (기본 65536)
 - 문장별 소켓 읽기 타임아웃 `CUBRID_MCP_QUERY_TIMEOUT`초 (기본 30)
 
-다중 문장 입력과 빈 입력(주석만 있거나 `;`만 있는 입력)은 `CUBRID_MCP_READONLY=0`에서도 거부됩니다. 주석(`--`, `//`, `/* ... */`), 따옴표, `;`는 CUBRID 규칙으로 읽으므로 주석이 선행 키워드를 숨길 수 없습니다. 닫히지 않은 따옴표가 있거나 백슬래시 때문에 따옴표가 끝나는 위치가 달라질 수 있는 입력은 거부됩니다. 바이너리 값은 `CUBRID_MCP_MAX_INLINE_BINARY_BYTES`바이트(기본 256) 이하이면 base64로 인코딩되고, 더 크면 요약됩니다(`<binary N bytes>`).
+다중 문장 입력과 빈 입력(주석만 있거나 `;`만 있는 입력)은 `CUBRID_MCP_READONLY=0`에서도 거부됩니다. 주석(`--`, `//`, `/* ... */`), 따옴표, `;`는 CUBRID 규칙으로 읽으므로 주석이 선행 키워드를 숨길 수 없습니다. 닫히지 않은 따옴표가 있거나 백슬래시 때문에 따옴표가 끝나는 위치가 달라질 수 있는 입력은 거부됩니다. 바이너리 값은 `CUBRID_MCP_MAX_INLINE_BINARY_BYTES`바이트(기본 256) 이하이면 base64로 인코딩되고, 더 크면 요약됩니다(`<binary N bytes>`). JSON이 숫자로 표현할 수 없는 비유한 부동소수점 값은 문자열 `"NaN"`, `"Infinity"`, `"-Infinity"`로 반환되며, 유한한 숫자는 그대로 숫자입니다.
 
 `execute_query`는 `INCR`, `DECR`, 시리얼 증가 `NEXT_VALUE`, `NEXTVAL`, `SERIAL_NEXT_VALUE`, 클릭 카운터 `WITH INCREMENT FOR` / `WITH DECREMENT FOR`도 대소문자, 따옴표 여부, 문장 내 위치와 무관하게 거부합니다. 이들은 `SELECT` 안에서 데이터를 바꾸고, 롤백으로 되돌려지지 않으며, `SELECT` 권한만으로 막을 수 없습니다. `CURRENT_VALUE`, `CURRVAL`, `SERIAL_CURRENT_VALUE`는 계속 허용됩니다. `CUBRID_MCP_READONLY=0`이어도 `execute_query`는 이 형태를 거부합니다. [보안 모델](SECURITY_MODEL.md)을 참고하세요.
 

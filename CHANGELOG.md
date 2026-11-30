@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A NaN or infinite floating-point value no longer fails the whole query result (#597)** — `_coerce` returned such a float unchanged, which is not a valid JSON number, and FastMCP rejects a tool result that contains one, so a single `NaN`/`Infinity` value made `execute_query` fail with an error. It is now returned as the string `"NaN"`, `"Infinity"` or `"-Infinity"` (the spelling `Decimal` values already use); finite floats, `truncated`, `row_count` semantics and the read-only checks are unchanged. Documented in `docs/TOOLS.md` and `docs/ko/TOOLS.md`.
 - **Ship a self-consistent sdist and the license inventory NOTICE references (#507)** — the source distribution no longer ships a partial `tests/` tree (test modules without `conftest.py` or `helpers.py`). `THIRD_PARTY_LICENSES.md` is included in both the wheel and the sdist so the file NOTICE refers to is present, and the inventory no longer claims the sdist carries the test suite.
 
 ### Documentation
