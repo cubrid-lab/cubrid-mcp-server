@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Omit unusable Cobertura coverage rates from test summaries (#643)** — `scripts/report_results.py` now drops a `line-rate` that is not finite or is outside the Cobertura range [0, 1] (`nan`, `inf`, a value above 1 or below 0). The summary keeps the same PASS/FAIL/INCOMPLETE status and exit code, and simply omits the `coverage` field, as it already does for a missing or non-numeric rate. Offline tests cover these inputs; the test outcome is unchanged.
 - **Ship a self-consistent sdist and the license inventory NOTICE references (#507)** — the source distribution no longer ships a partial `tests/` tree (test modules without `conftest.py` or `helpers.py`). `THIRD_PARTY_LICENSES.md` is included in both the wheel and the sdist so the file NOTICE refers to is present, and the inventory no longer claims the sdist carries the test suite.
 
 ### Documentation

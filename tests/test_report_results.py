@@ -137,8 +137,26 @@ def test_coverage_is_omitted_when_not_measured(tmp_path: Path) -> None:
 
 @pytest.mark.parametrize(
     "content",
-    ["<coverage/>", "<coverage line-rate='abc'/>", "not xml"],
-    ids=["missing-rate", "non-numeric-rate", "invalid-xml"],
+    [
+        "<coverage/>",
+        "<coverage line-rate='abc'/>",
+        "not xml",
+        "<coverage line-rate='nan'/>",
+        "<coverage line-rate='inf'/>",
+        "<coverage line-rate='-inf'/>",
+        "<coverage line-rate='1.01'/>",
+        "<coverage line-rate='-0.01'/>",
+    ],
+    ids=[
+        "missing-rate",
+        "non-numeric-rate",
+        "invalid-xml",
+        "nan-rate",
+        "inf-rate",
+        "neg-inf-rate",
+        "above-one",
+        "below-zero",
+    ],
 )
 def test_unusable_coverage_is_omitted_without_changing_status(tmp_path: Path, content: str) -> None:
     junit(tmp_path, "pass")
