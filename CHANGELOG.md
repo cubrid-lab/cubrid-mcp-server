@@ -268,7 +268,7 @@ This release adds schema Resources, MCP Prompt templates, named database connect
 
 ### Upgrade notes
 
-- **Named-connection write limitation in this version** — The new `execute_write` tool does not correctly honor the named `connection` argument or each connection's write/audit flags in v0.3.0. The behavior was corrected in v0.3.1; use v0.3.1 or later before relying on named-connection write isolation ([PR #133](https://github.com/cubrid-lab/cubrid-mcp-server/pull/133), [v0.3.1 fix](https://github.com/cubrid-lab/cubrid-mcp-server/pull/138)) by @yeongseon.
+- **Named-connection write limitation in this version** — In v0.3.0 the new `execute_write` tool takes no `connection` argument: it always writes to the `default` connection and is registered and permitted only by the default `CUBRID_MCP_WRITE` setting. Each connection's `CUBRID_<NAME>_MCP_WRITE` and `CUBRID_<NAME>_MCP_AUDIT_LOG` settings are parsed but not applied, and writes are not recorded in the audit log. v0.3.1 adds the `connection` argument and per-connection write/audit settings; use v0.3.1 or later before relying on named-connection write isolation ([#136](https://github.com/cubrid-lab/cubrid-mcp-server/issues/136), [#137](https://github.com/cubrid-lab/cubrid-mcp-server/issues/137), [PR #133](https://github.com/cubrid-lab/cubrid-mcp-server/pull/133), [v0.3.1 fix](https://github.com/cubrid-lab/cubrid-mcp-server/pull/138)) by @yeongseon.
 
 ### Added
 
