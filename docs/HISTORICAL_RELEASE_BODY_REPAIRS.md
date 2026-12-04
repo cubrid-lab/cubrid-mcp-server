@@ -57,12 +57,16 @@ serialized execution is independently reviewed and agreed, **publication
 remains blocked**. Do not run the apply example simply because CI passed.
 
 For an authorized apply, the script rejects unexpected source HEAD, dirty
-working tree, unsupported tag, missing approval/digest/backup arguments,
+working tree, an approved SHA not contained in the fetched `origin/main`,
+a Release title other than its tag, unsupported tag, missing approval/digest/backup arguments,
 a canonical extraction that differs from the approved dry-run digest,
 a replaced Release ID, non-public draft, remote body/metadata drift or an existing backup filename.
 It writes and verifies the original remote JSON backup before sending a
-PATCH with **only the `body` field**. It then reads the Release back and
-checks its body, ID, tag, title, publication state, dates, target and assets.
+PATCH with **only the `body` field**, plus `make_latest: "false"` when the
+Release is not the current Latest (GitHub defaults `make_latest` to true on
+update, which would otherwise move the Latest designation). It then reads the
+Release back and checks its body, ID, tag, title, publication state, dates,
+target and assets, and confirms the Latest Release ID is unchanged.
 Do not patch a failed post-write verification a second time without
 investigation; inspect the public page and backup first.
 
