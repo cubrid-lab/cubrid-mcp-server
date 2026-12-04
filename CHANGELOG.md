@@ -30,133 +30,57 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.8.0] - 2026-11-05
 
+Use `cubrid-mcp-server --help` or `--version` without configuring a database. Both commands exit successfully and print to stderr, leaving stdout available for MCP.
+
 ### Added
 
-- **CLI `--help` / `--version` without a database (#487)** — `cubrid-mcp-server -h`/`--help` and `--version` are handled before configuration is read, exit 0, and print to stderr (usage lists the stdio transport, the four required `CUBRID_*` variables, and docs links; version uses the package `__version__`). Unrecognized arguments exit 2 with an argparse error on stderr. README and Troubleshooting mention the flags.
-
-* **cli:** handle --help and --version before config ([#496](https://github.com/cubrid-lab/cubrid-mcp-server/issues/496)) ([cb21925](https://github.com/cubrid-lab/cubrid-mcp-server/commit/cb2192531e900a236de30c112f6f2958ea77b3c9)), refs [#487](https://github.com/cubrid-lab/cubrid-mcp-server/issues/487)
+- The console and module entry points handle help and version before reading configuration. Unknown arguments exit with status 2. (#496)
 
 ### Fixed
 
-* list both sides of a rename in the translation-sync changed-file list ([#468](https://github.com/cubrid-lab/cubrid-mcp-server/issues/468)) ([968d14c](https://github.com/cubrid-lab/cubrid-mcp-server/commit/968d14c5e872aaa57bc2e821e9cd49c365570230)), refs [#467](https://github.com/cubrid-lab/cubrid-mcp-server/issues/467)
+- Source builds require setuptools 77 or newer for SPDX license metadata. Translation checks now consider both paths when a file is renamed. (#512, #468)
 
 ### Documentation
 
-- **Roadmap and SECURITY.md describe write auditing as opt-in (#502)** — `ROADMAP.md`'s Current Baseline no longer says every write is audited in write mode; it now says writes are audited only when `CUBRID_MCP_AUDIT_LOG=1` (or `CUBRID_<NAME>_MCP_AUDIT_LOG=1` for a named connection) is set, which is off by default, and its last-updated date is refreshed. The audit-logging layer in `SECURITY.md` now lists `execute_write` alongside `execute_query` and `explain_query`, as the server, README and Security Model already do, and notes the per-connection setting. Documentation only; behavior is unchanged.
-- **Security Model links land on the right section on GitHub and the docs site (#503)** — the Layer 1, 2, 2b and 4 headings of `docs/SECURITY_MODEL.md` and `docs/ko/SECURITY_MODEL.md` carry explicit `layer-1`, `layer-2`, `layer-2b` and `layer-4` anchors, and the links to them from Troubleshooting and Multi-Connection in both languages use those ids instead of renderer-specific heading slugs, which differed between GitHub (the em dash leaves `--`) and MkDocs (Hangul is dropped). The Korean Troubleshooting page's in-page links and its two Quick Start links get the same treatment, with ids matching the English pages. `mkdocs.yml` now sets `validation: links: anchors: warn`, so `mkdocs build --strict` fails on a broken anchor. Documentation only; behavior is unchanged.
-- **Troubleshooting lists the literal error messages (#489)** — `docs/TROUBLESHOOTING.md` and `docs/ko/TROUBLESHOOTING.md` open with a table keyed by the messages users see (`configuration error: missing required environment variable: …`, `failed to connect to CUBRID`, `health_check`'s `"DatabaseError"`, `query failed: ProgrammingError` / `OperationalError`, `query exceeded timeout`, `… is not permitted in read-only mode`), each linking to its section, plus a new entry for a server that shows as connected while every tool fails, because the database is contacted only on the first tool call. Documentation only; behavior is unchanged.
-- **Troubleshooting no longer presents `dba` or `CUBRID_MCP_READONLY=0` as a fix (#490)** — the Credentials bullet in `docs/TROUBLESHOOTING.md` and `docs/ko/TROUBLESHOOTING.md` now says the empty-password `dba` is the lab image's administrator account, used only to create the read-only account in Quick Start Step 3 and never as `CUBRID_USER`. "Read-only rejection" now opens with the Quick Start's warning against fixing a failure with `dba`, more grants or `CUBRID_MCP_READONLY=0`, and keeps `CUBRID_MCP_READONLY=0` only as the narrow exception the Security Model documents. Documentation only; behavior is unchanged.
-- **Korean README multi-connection example defines the analytics connection (#486)** — the `docs/README.ko.md` example lists `CUBRID_CONNECTIONS=reporting,analytics` and now also sets the four `CUBRID_ANALYTICS_*` variables, matching README.md, so the copied block no longer fails at startup with `missing required environment variable: CUBRID_ANALYTICS_HOST`. Documentation only; behavior is unchanged.
-- **Correct the SQLAlchemy range quoted for sqlalchemy-cubrid (#501)** — the related-projects entries in the README, the Korean README and the docs home page now say SQLAlchemy 2.0–2.1, matching the dialect's `sqlalchemy>=2.0,<2.2` dependency bound and its own documentation. Documentation only; behavior is unchanged.
-- **README and docs site show the transparent brand icon (#494)** — the icon URL pinned in the README, its translations and `mkdocs.yml` (logo and favicon) now points at brand revision `e55990a`, where the MCP icon's three-way router is real transparency instead of white paint. Documentation only; behavior is unchanged.
+- Troubleshooting uses the literal error messages and least-privilege account guidance. The security docs clarify that write auditing requires opt-in. The Korean multi-connection example supplies settings for both named connections. (#509, #510, #511, #514)
 
-* complete the Korean multi-connection configuration example ([#509](https://github.com/cubrid-lab/cubrid-mcp-server/issues/509)) ([ab7aaef](https://github.com/cubrid-lab/cubrid-mcp-server/commit/ab7aaef114fc59b7a86014f5ea7687083c2cd2b2))
-* correct the SQLAlchemy range quoted for sqlalchemy-cubrid ([#508](https://github.com/cubrid-lab/cubrid-mcp-server/issues/508)) ([d8c0b1b](https://github.com/cubrid-lab/cubrid-mcp-server/commit/d8c0b1b009a4f6c6022153a160d1bbf3925d78b3))
-* give Security Model sections stable anchors ([#515](https://github.com/cubrid-lab/cubrid-mcp-server/issues/515)) ([fe1cc8a](https://github.com/cubrid-lab/cubrid-mcp-server/commit/fe1cc8afabda5f85d3670394524639297fdb405c)), refs [#503](https://github.com/cubrid-lab/cubrid-mcp-server/issues/503)
-* key Troubleshooting by the literal error messages ([#511](https://github.com/cubrid-lab/cubrid-mcp-server/issues/511)) ([c0df781](https://github.com/cubrid-lab/cubrid-mcp-server/commit/c0df781e77bd9c39e7fb0682ab41aa74f8b09850)), refs [#489](https://github.com/cubrid-lab/cubrid-mcp-server/issues/489)
-* **readme:** repin the brand icon to the transparent role marks ([#495](https://github.com/cubrid-lab/cubrid-mcp-server/issues/495)) ([30783b6](https://github.com/cubrid-lab/cubrid-mcp-server/commit/30783b67eefb7b43a29d3351d34cb46799bb965f))
-* require human-readable agent communication and self-explanatory comments ([#458](https://github.com/cubrid-lab/cubrid-mcp-server/issues/458)) ([9b38727](https://github.com/cubrid-lab/cubrid-mcp-server/commit/9b387274a6614570ab17b614fe7093e0e9c7c7d2))
-* stop claiming every write is audited ([#514](https://github.com/cubrid-lab/cubrid-mcp-server/issues/514)) ([62f1c8a](https://github.com/cubrid-lab/cubrid-mcp-server/commit/62f1c8ac9823b8110d5976805cabaf4e1ee1e82b)), refs [#502](https://github.com/cubrid-lab/cubrid-mcp-server/issues/502)
-* stop presenting dba and CUBRID_MCP_READONLY=0 as troubleshooting fixes ([#510](https://github.com/cubrid-lab/cubrid-mcp-server/issues/510)) ([125425c](https://github.com/cubrid-lab/cubrid-mcp-server/commit/125425c1dc86b1a873ce09c9cd82aa059878ae42))
-* **templates:** correct the bug-report title example and collect useful diagnostics ([#493](https://github.com/cubrid-lab/cubrid-mcp-server/issues/493)) ([59d88fd](https://github.com/cubrid-lab/cubrid-mcp-server/commit/59d88fd823cdc55eefcc8b773e78f4661ca505a8))
-* use the Python yellow from the brand tokens in the site theme ([#498](https://github.com/cubrid-lab/cubrid-mcp-server/issues/498)) ([34777ed](https://github.com/cubrid-lab/cubrid-mcp-server/commit/34777edc9d274355d71b28486480729194bfccb0))
+**Contributors:** @Muhtasim-Munif-Fahim, @OpenDeernet, @kcncb, @yeongseon, @Ochibueze474, @Oscar-Williams, @Ai-Siiii, @inmassat, @Dikshant-Neupane, @a3643605788, @sarankumar1325.
 
-### Tests
-
-- **schema_definitions rejects an unknown table before any metadata query (#329)** — a unit
-  test calls `schema_definitions` with a table missing from the catalog and asserts the
-  `ValueError` and that only the table-name lookup ran. Test-only; the server is unchanged.
+**First merged contributions:** @Muhtasim-Munif-Fahim (#468), @OpenDeernet (#471), @kcncb (#474), @Ochibueze474 (#464), @Oscar-Williams (#496), @Ai-Siiii (#493), @inmassat (#497), @Dikshant-Neupane (#499), @a3643605788 (#500), @sarankumar1325 (#508).
 
 ## [0.7.0] - 2026-10-27
 
+Deployments can now tune the broker connection timeout and two response limits globally or per named connection.
+
 ### Added
 
-- **Configurable connect timeout and server output limits (#430)** — three values that were
-  hardcoded can now be set per deployment: `CUBRID_MCP_CONNECT_TIMEOUT` (seconds for opening
-  a broker connection, positive finite number, default `10`),
-  `CUBRID_MCP_MAX_ROW_COUNT_TABLES` (tables `table_row_counts` counts in one call, positive
-  integer, default `50`) and `CUBRID_MCP_MAX_INLINE_BINARY_BYTES` (largest binary value
-  returned inline as base64, non-negative integer, default `256`; `0` summarizes every
-  non-empty binary value). Each also has a per-connection `CUBRID_<NAME>_MCP_*` form and an
-  invalid value fails at startup with an error naming the variable. Without them the
-  behavior is unchanged. README (EN/KO), `TOOLS.md`, `MULTI_CONNECTION.md` and
-  `TROUBLESHOOTING.md` (EN/KO) and the `.mcpb/server.json` manifest list them.
-
-* **config:** make the connect timeout and server output limits configurable ([#454](https://github.com/cubrid-lab/cubrid-mcp-server/issues/454)) ([f65e548](https://github.com/cubrid-lab/cubrid-mcp-server/commit/f65e548348100494510838ec731ed474a889a159))
-
-### Documentation
-
-- **README and docs site show the brand icon with white marks (#472)** — the icon URL pinned in the README, its translations and `mkdocs.yml` (logo and favicon) now points at brand revision `3a385be`, where the Python Yellow icons draw white role marks on a bare cube like every other language. Documentation only; behavior is unchanged.
-- **README and docs site show the emblem-aligned brand icon (#469)** — the icon URL pinned in the README, its translations and `mkdocs.yml` (logo and favicon) now points at the brand revision `538bad3`, whose Python Yellow keyline keeps the cube silhouette of the organization emblem (open seams, no flat bottom). Documentation only; behavior is unchanged.
-- **README and docs site show the 2026-10-25 brand icon (#456)** — the icon URL pinned in the README, its translations and `mkdocs.yml` (logo and favicon) now points at the approved CUBRID Lab brand revision `8aa81b7`. Documentation only; behavior is unchanged.
-
-* adopt type-only issue titles and shared triage guidance ([31cc0b0](https://github.com/cubrid-lab/cubrid-mcp-server/commit/31cc0b0fa536cce00845d6192e77ffd6823fea8e))
-* **readme:** repin the brand icon to the 2026-10-25 brand revision ([#457](https://github.com/cubrid-lab/cubrid-mcp-server/issues/457)) ([d35e4a5](https://github.com/cubrid-lab/cubrid-mcp-server/commit/d35e4a51bffa97bd4e51cba9f891d1578a8bf520))
-* **readme:** repin the brand icon to the emblem-aligned keyline ([#470](https://github.com/cubrid-lab/cubrid-mcp-server/issues/470)) ([c80a8c0](https://github.com/cubrid-lab/cubrid-mcp-server/commit/c80a8c0b5a10a6f0fada88b857890d15c087109c))
-* **readme:** repin the brand icon to the shared white marks ([#473](https://github.com/cubrid-lab/cubrid-mcp-server/issues/473)) ([6eaba76](https://github.com/cubrid-lab/cubrid-mcp-server/commit/6eaba766ffdb0e1f42c7e5e8dfade1d81d281f68))
-
-### CI
-
-- **Fewer routine CUBRID version runs, full release coverage kept (#417)** — a push to
-  `main` now runs live integration on CUBRID 11.4 only (it also ran 11.2); its Python
-  3.11/3.12/3.14 unit lanes and `lowest-direct` are unchanged. `integration-full.yml`
-  drops its Monday–Saturday two-corner schedule and keeps the weekly Sunday 4 × 4
-  matrix; manual dispatch and the release `workflow_call` from `publish-pypi.yml` still
-  run all 16 cells and gate publication as before. PR selection is unchanged. Each
-  matrix cell now records the image digest and engine version it ran, and a new
-  advisory weekly job (`scripts/latest_server.py`) checks whether `cubrid/cubrid:latest`
-  is the same image as `11.4`, runs a focused canary only on a newer engine build, and
-  reports a failed lookup as unverified. No supported CUBRID version changes.
+- Set `CUBRID_MCP_CONNECT_TIMEOUT` to a positive finite number of seconds (default 10), `CUBRID_MCP_MAX_ROW_COUNT_TABLES` to a positive integer (default 50), or `CUBRID_MCP_MAX_INLINE_BINARY_BYTES` to a nonnegative integer (default 256). Zero summarizes every nonempty binary value. Named connections use `CUBRID_<NAME>_MCP_*`; invalid values fail at startup. (#454)
 
 ### Tests
 
-- **Live proof that the default configuration refuses writes (#451)** — the new
-  `integration`-marked `tests/test_integration_readonly.py` calls every SQL-accepting tool
-  through `mcp.call_tool` against the run-owned CUBRID, with no `CUBRID_MCP_READONLY`,
-  `CUBRID_MCP_WRITE` or `CUBRID_CONNECTIONS` set. `CREATE TABLE`, `INSERT`, `UPDATE`,
-  `DELETE`, `TRUNCATE`, `ALTER`, `DROP` (also behind a comment) and `SELECT 1; DROP ...`-style
-  multi-statement input fail with the documented `execute_query` and `explain_query` errors,
-  `execute_write` is not offered, and a table name carrying SQL is an unknown table for
-  `table_row_counts`; an independent session then shows the catalog, columns and rows
-  unchanged. One more test enables `CUBRID_MCP_WRITE=1`, commits an `INSERT` through
-  `execute_write` into a uniquely named table that it always drops, and shows DDL and
-  multi-statement input are still refused. Test-only; the server is unchanged.
+- Live tests check that a default read-only server refuses writes. The full weekly and release compatibility matrices remain in place, with routine main-branch integration on CUBRID 11.4. (#452, #453, #459)
+
+**Contributors:** @yeongseon, @laozhej.
+
+**First merged contributions:** @laozhej (#459).
 
 ## [0.6.0] - 2026-10-25
 
+Contributors now get one verification result covering static checks, offline tests and a live CUBRID run.
+
 ### Upgrade notes
 
-- **`make verify` now runs the live integration lane (#404)** — it runs `make check`, the offline
-  `make test` and then the run-owned `make integration` lane, so it needs Docker and fails when
-  CUBRID never becomes ready or every live test skips. The live lane starts only after the offline
-  tests pass, also under `make -j`. `make test` stays offline; run `make check test` for the
-  former offline-only `make verify`. Development tooling only; the MCP tools are unchanged.
+- `make verify` requires Docker. It runs `make check`, `make test` and then `make integration`, including with parallel make. An unavailable database or a fully skipped live suite fails verification. For the former offline workflow, run `make check test`. (#447)
 
 ### Added
 
-- **`make verify` writes an aggregate summary (#449)** — `scripts/run_verify.py` now runs the
-  three phases and always writes `test-results/verify/summary.json` (overall `PASS`/`FAIL`/
-  `INCOMPLETE` and each phase's status, `NOT_RUN` when it never started, and exit code), copies of
-  the lanes' JUnit files under `junit/<lane>.xml` and the live `environment.json`, with the
-  configured connection passwords masked, also after a failure or a signal. A missing, unreadable
-  or non-string lane status, an all-skipped live lane or a file that cannot be copied is never
-  `PASS`. The first SIGINT, SIGTERM or SIGHUP is forwarded to the running phase and the run exits
-  128 + the signal number; `make integration` now `exec`s its runner, so a SIGTERM to make reaches
-  it, and the runner also cleans up on SIGHUP. New `scripts/report_results.py aggregate`
-  subcommand. Development tooling only; the MCP tools are unchanged.
-
-* **make:** run the live integration lane in make verify ([#447](https://github.com/cubrid-lab/cubrid-mcp-server/issues/447)) ([e694f56](https://github.com/cubrid-lab/cubrid-mcp-server/commit/e694f569cbbe62034a275a846b90bd8ed7e827f1))
-* **make:** write an aggregate verification summary under test-results/verify ([#450](https://github.com/cubrid-lab/cubrid-mcp-server/issues/450)) ([3260e38](https://github.com/cubrid-lab/cubrid-mcp-server/commit/3260e3810ec8ed1a285f3f84731ac96271ca9892)), refs [#449](https://github.com/cubrid-lab/cubrid-mcp-server/issues/449)
-
-### CI
-
-- **Every new issue starts in `status: needs triage` (#418)** — the issue forms add the
-  label and the new `issue-triage.yml` workflow adds it to every opened issue. Priority and
-  size are still set by a maintainer, who removes the label after triage.
+- `test-results/verify/` records an aggregate summary and per-phase evidence, including failures and phases that did not run. (#450)
 
 ### Tests
 
-- **Named-connection invalid values keep the prefixed variable name (#434)** — `tests/test_config.py` now checks that an invalid `PORT`, `MCP_MAX_ROWS`, `MCP_MAX_CHARS`, `MCP_MAX_SQL_LENGTH` or `MCP_QUERY_TIMEOUT` on a named connection raises `ConfigError` naming the full `CUBRID_<NAME>_...` variable and not the bare default one, and that a blank required named variable is reported like a missing one. Test-only; `config.py` is unchanged. Refs #434.
+- Named-connection validation tests check that an error identifies the prefixed variable. (#446)
+
+**Contributors:** @yeongseon, @VeldanDev.
 
 ## [0.5.6] - 2026-10-25
 
