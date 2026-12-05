@@ -301,7 +301,7 @@ def test_readme_quick_start_requirements_match_package_and_server() -> None:
         "README.md": (
             _section(_read("README.md"), "### Requirements"),
             "or later",
-            "docs/quickstart.md",
+            "https://github.com/cubrid-lab/cubrid-mcp-server/blob/main/docs/quickstart.md",
         ),
         "docs/README.ko.md": (
             _section(_read("docs", "README.ko.md"), "### 요구 사항"),
