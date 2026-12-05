@@ -6,6 +6,7 @@ import argparse
 import base64
 import json
 import logging
+import math
 import os
 import sys
 import threading
@@ -387,6 +388,9 @@ def table_row_counts(
                 f"too many tables requested ({len(targets)}); limit is {limit} per call"
             )
     results: list[dict[str, Any]] = []
+    # Request-local: a name repeated in one call (in any spelling) is counted once and
+    # reported once per requested name. Nothing is kept between calls or connections.
+    counted: dict[_Table, dict[str, Any]] = {}
     for name in targets:
         try:
             resolved = _match_table(known, name, connection)
@@ -396,17 +400,23 @@ def table_row_counts(
         if resolved is None:
             results.append({"table": name, "row_count": None, "error": "unknown table"})
             continue
+        if resolved in counted:
+            results.append(dict(counted[resolved]))
+            continue
         quoted = _quote_ident(resolved.name)
         if resolved.owner is not None:
             quoted = _quote_ident(resolved.owner) + "." + quoted
         try:
             rows = _db(connection).fetch_all("SELECT COUNT(*) FROM " + quoted)
-            results.append({"table": resolved.display, "row_count": int(rows[0][0]) if rows else 0})
+            entry: dict[str, Any] = {
+                "table": resolved.display,
+                "row_count": int(rows[0][0]) if rows else 0,
+            }
         except Exception as exc:
             logger.error("row count failed for table %s", resolved.display, exc_info=exc)
-            results.append(
-                {"table": resolved.display, "row_count": None, "error": sanitize_error(exc)}
-            )
+            entry = {"table": resolved.display, "row_count": None, "error": sanitize_error(exc)}
+        counted[resolved] = entry
+        results.append(dict(entry))
     return {"tables": results, "truncated": truncated, "total_tables": len(known)}
 
 
@@ -692,15 +702,24 @@ def _coerce(value: Any, max_inline_binary_bytes: int = 256) -> Any:
     """Make ``value`` JSON-friendly.
 
     Binary values up to ``max_inline_binary_bytes`` (``CUBRID_MCP_MAX_INLINE_BINARY_BYTES``)
-    are returned base64-encoded; larger ones are summarized by their size.
+    are returned base64-encoded; larger ones are summarized by their size. A
+    non-finite float (NaN, +/-Infinity) is not a valid JSON number, and FastMCP
+    rejects the whole tool result when one is present, so it is returned as the
+    string ``"NaN"``, ``"Infinity"`` or ``"-Infinity"`` (the spelling ``Decimal``
+    values already use); finite floats are returned unchanged.
     """
+    if isinstance(value, float) and not math.isfinite(value):
+        if math.isnan(value):
+            return "NaN"
+        return "Infinity" if value > 0 else "-Infinity"
     if value is None or isinstance(value, (bool, int, float, str)):
         return value
     if isinstance(value, (bytes, bytearray)):
-        data = bytes(value)
-        if len(data) <= max_inline_binary_bytes:
-            return base64.b64encode(data).decode("ascii")
-        return f"<binary {len(data)} bytes>"
+        size = len(value)
+        # Size-only summaries must not copy an oversized mutable binary buffer.
+        if size > max_inline_binary_bytes:
+            return f"<binary {size} bytes>"
+        return base64.b64encode(bytes(value)).decode("ascii")
     return str(value)
 
 
