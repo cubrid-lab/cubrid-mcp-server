@@ -130,6 +130,7 @@ def test_quickstart_windows_command_example_is_valid_json() -> None:
             command == "C:\\Users\\you\\cubrid-quickstart\\.venv\\Scripts\\cubrid-mcp-server.exe"
         ), page
 
+
 def _extract_json_fences(text: str) -> list[str]:
     """Extract raw contents of top-level fenced json blocks, tracking enclosing fence boundaries."""
     blocks: list[str] = []
@@ -177,7 +178,9 @@ def _validate_readme_mcp_client_section(page: str, heading: str, section: str) -
             ) from exc
         assert isinstance(payload, dict), f"{page} {heading} block #{index} must be a JSON object"
         servers = payload.get("mcpServers")
-        assert isinstance(servers, dict), f"{page} {heading} block #{index} missing mcpServers object"
+        assert isinstance(servers, dict), (
+            f"{page} {heading} block #{index} missing mcpServers object"
+        )
         cubrid = servers.get("cubrid")
         assert isinstance(cubrid, dict), (
             f"{page} {heading} block #{index} missing mcpServers.cubrid object"
