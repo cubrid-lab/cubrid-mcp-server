@@ -169,6 +169,44 @@ def test_unusable_coverage_is_omitted_without_changing_status(tmp_path: Path, co
     assert "coverage" not in summary
 
 
+def _reject_constant(token: str) -> None:
+    raise ValueError(f"non-standard JSON constant: {token}")
+
+
+@pytest.mark.parametrize("rate", ["nan", "inf", "-inf", "-0.01", "1.01"])
+def test_invalid_coverage_rate_keeps_summary_strict_and_outcome_unchanged(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], rate: str
+) -> None:
+    junit(tmp_path, "pass")
+    coverage = tmp_path / "coverage.xml"
+    coverage.write_text(f"<coverage line-rate='{rate}'/>")
+
+    summarize(tmp_path, 0, "--coverage", str(coverage))
+
+    summary = json.loads((tmp_path / "summary.json").read_text(), parse_constant=_reject_constant)
+    assert "coverage" not in summary
+    assert summary["status"] == "PASS"
+    assert summary["exit_code"] == 0
+    assert summary["counts"]["passed"] == 1
+    line = capsys.readouterr().out
+    assert "PASS" in line and "passed=1" in line
+    assert "coverage=" not in line
+
+
+@pytest.mark.parametrize(("rate", "percent"), [("0", 0.0), ("1", 100.0)])
+def test_coverage_boundary_rates_are_accepted(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], rate: str, percent: float
+) -> None:
+    junit(tmp_path, "pass")
+    coverage = tmp_path / "coverage.xml"
+    coverage.write_text(f"<coverage line-rate='{rate}'/>")
+
+    summary = summarize(tmp_path, 0, "--coverage", str(coverage))
+
+    assert summary["coverage"] == {"line_percent": percent}
+    assert f"coverage={percent:.2f}%" in capsys.readouterr().out
+
+
 def test_coverage_is_rounded_and_printed_to_two_decimals(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
