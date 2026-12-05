@@ -34,6 +34,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A Dependabot bump of setup-uv passes the workflow install test (#523)** — `tests/test_workflow_installs.py` no longer hard-codes the `astral-sh/setup-uv` commit SHA. It requires every Python job in `ci.yml` and `integration-full.yml` to pin setup-uv to one shared full 40-character commit SHA, so a bump that moves every ref to the same new SHA passes without a test edit, while two different refs, a tag or a short SHA still fail.
 - **List each change once when composing release notes (#506)** — `scripts/compose_release_changelog.py` drops a generated bullet that references the same issue or pull request as a curated `[Unreleased]` entry. Historical release notes are left unchanged.
 
+### Tests
+
+- **Korean tools reference lists every registered MCP tool (#576)** — the docs-alignment test now checks each tool heading in `docs/ko/TOOLS.md` as well as in `docs/TOOLS.md`, still using the existing `####` format and the `execute_write` opt-in exception. Prompt and resource checks are unchanged. Test only; tool contracts are unchanged.
+
 ## [0.8.0] - 2026-11-05
 
 Use `cubrid-mcp-server --help` or `--version` without configuring a database. Both commands exit successfully and print to stderr, leaving stdout available for MCP.
