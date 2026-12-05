@@ -17,6 +17,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The demo recorder keeps the published GIF when rendering fails (#596)** — `demos/record_demo.sh` now has `agg` render into a temporary GIF in `docs/` and moves it over `docs/demo.gif` only after `agg` succeeds and the file is not empty. A failed, empty or interrupted render leaves the old GIF byte-for-byte, and the temporary file is removed on every exit, including Ctrl-C and SIGTERM. The demo exit-status check, the recording and the output location are unchanged. Offline tests run the script with fake `asciinema`, `python` and `agg` (no CUBRID); no real recording was made.
 - **Ship a self-consistent sdist and the license inventory NOTICE references (#507)** — the source distribution no longer ships a partial `tests/` tree (test modules without `conftest.py` or `helpers.py`). `THIRD_PARTY_LICENSES.md` is included in both the wheel and the sdist so the file NOTICE refers to is present, and the inventory no longer claims the sdist carries the test suite.
 
+### Performance
+
+- **Summarizing oversized binary values avoids an extra buffer copy (#602)** — bytearrays larger than `CUBRID_MCP_MAX_INLINE_BINARY_BYTES` are summarized before conversion to `bytes`. Inline base64 values, size summaries and the configured limit are unchanged.
+
 ### Documentation
 
 - **README Quick Start lists its requirements (#485)** — `README.md` and `docs/README.ko.md` add a Requirements list before Configure: Python 3.11 or later (`requires-python`), a reachable CUBRID 10.2–11.4 broker on port 33000 (the server's supported range; installing the package does not install CUBRID) with a link to Quick Start Step 1 for a disposable one, and uv for `uvx` or pipx for `pipx run`. The Korean Quick Start's Step 1 gets the explicit `step-1-start-a-disposable-cubrid-lab` anchor, and a docs-alignment test keeps both lists in step with `pyproject.toml` and the server instructions. Documentation only; behavior is unchanged.
