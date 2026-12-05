@@ -182,6 +182,27 @@ def _assert_valid_json_fences(page: str, text: str) -> list[object]:
     return parsed
 
 
+def _validate_readme_mcp_client_section(page: str, heading: str, section: str) -> None:
+    """Validate that fenced json blocks in one README client section define mcpServers.cubrid."""
+    payloads = _assert_valid_json_fences(f"{page} {heading}", section)
+    for index, payload in enumerate(payloads, start=1):
+        assert isinstance(payload, dict), f"{page} {heading} block #{index} must be a JSON object"
+        servers = payload.get("mcpServers")
+        assert isinstance(servers, dict), (
+            f"{page} {heading} block #{index} missing mcpServers object"
+        )
+        cubrid = servers.get("cubrid")
+        assert isinstance(cubrid, dict), (
+            f"{page} {heading} block #{index} missing mcpServers.cubrid object"
+        )
+        command = cubrid.get("command")
+        assert isinstance(command, str) and command.strip(), (
+            f"{page} {heading} block #{index} missing non-empty command"
+        )
+        env = cubrid.get("env")
+        assert isinstance(env, dict), f"{page} {heading} block #{index} missing env object"
+
+
 def test_tools_reference_json_examples_are_valid_json() -> None:
     """Every fenced json result example in English and Korean TOOLS.md must parse cleanly (#601)."""
     for page, text in RESOURCE_PAGES.items():
@@ -219,6 +240,42 @@ def test_json_fence_validator_rejects_malformed_block() -> None:
         assert "invalid JSON" in str(exc), str(exc)
     else:
         raise AssertionError("malformed json block was accepted")
+
+
+def test_readme_mcp_client_json_snippets_are_valid() -> None:
+    """Every MCP client setup snippet in English and Korean READMEs must parse offline (#580)."""
+    client_headings = ("### Claude Desktop", "### Claude Code", "### Cursor")
+    for page in ("README.md", "docs/README.ko.md"):
+        text = _read(*page.split("/"))
+        for heading in client_headings:
+            section = _section(text, heading)
+            _validate_readme_mcp_client_section(page, heading, section)
+
+    unrelated_doc = (
+        "## Other Section\n\n"
+        '```json\n{"unrelated":}\n```\n\n'
+        "### Claude Desktop\n\n"
+        '```json\n{"mcpServers": {"cubrid": {"command": "uvx", "env": {"CUBRID_HOST": "localhost"}}}}\n```\n'
+    )
+    _validate_readme_mcp_client_section(
+        "README.md", "### Claude Desktop", _section(unrelated_doc, "### Claude Desktop")
+    )
+
+    bad_syntax = '```json\n{"mcpServers": {"cubrid": {"command": "uvx",}}}\n```\n'
+    try:
+        _validate_readme_mcp_client_section("README.md", "### Claude Desktop", bad_syntax)
+    except AssertionError:
+        pass
+    else:
+        raise AssertionError("Expected malformed JSON client snippet to fail validation")
+
+    missing_env = '```json\n{"mcpServers": {"cubrid": {"command": "uvx"}}}\n```\n'
+    try:
+        _validate_readme_mcp_client_section("README.md", "### Claude Desktop", missing_env)
+    except AssertionError:
+        pass
+    else:
+        raise AssertionError("Expected client snippet missing env to fail validation")
 
 
 async def test_tools_md_lists_every_tool_and_prompt_and_resource() -> None:
