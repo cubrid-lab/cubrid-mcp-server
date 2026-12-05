@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Omit unusable Cobertura coverage rates from test summaries (#643)** — `scripts/report_results.py` now drops a `line-rate` that is not finite or is outside the Cobertura range [0, 1] (`nan`, `inf`, a value above 1 or below 0). The summary keeps the same PASS/FAIL/INCOMPLETE status and exit code, and simply omits the `coverage` field, as it already does for a missing or non-numeric rate. Offline tests cover these inputs; the test outcome is unchanged.
 - **The demo recorder keeps the published GIF when rendering fails (#596)** — `demos/record_demo.sh` now has `agg` render into a temporary GIF in `docs/` and moves it over `docs/demo.gif` only after `agg` succeeds and the file is not empty. A failed, empty or interrupted render leaves the old GIF byte-for-byte, and the temporary file is removed on every exit, including Ctrl-C and SIGTERM. The demo exit-status check, the recording and the output location are unchanged. Offline tests run the script with fake `asciinema`, `python` and `agg` (no CUBRID); no real recording was made.
 - **Ship a self-consistent sdist and the license inventory NOTICE references (#507)** — the source distribution no longer ships a partial `tests/` tree (test modules without `conftest.py` or `helpers.py`). `THIRD_PARTY_LICENSES.md` is included in both the wheel and the sdist so the file NOTICE refers to is present, and the inventory no longer claims the sdist carries the test suite.
 

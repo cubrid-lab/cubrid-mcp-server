@@ -67,6 +67,7 @@ from __future__ import annotations
 import argparse
 import html
 import json
+import math
 import os
 import platform
 import re
@@ -119,7 +120,12 @@ def parse_coverage(path: Path) -> float | None:
     """Line coverage percent from a Cobertura ``coverage.xml``; None if unavailable."""
     try:
         rate = ET.parse(path).getroot().get("line-rate")
-        return None if rate is None else round(float(rate) * 100, 2)
+        if rate is None:
+            return None
+        value = float(rate)
+        if not math.isfinite(value) or value < 0 or value > 1:
+            return None
+        return round(value * 100, 2)
     except (OSError, ET.ParseError, ValueError):
         return None
 
