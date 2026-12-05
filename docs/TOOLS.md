@@ -276,6 +276,7 @@ Example: `explain_query(sql="SELECT name, price FROM product WHERE category = 'f
 - Explicit list: counts those tables; more than 50 names raises `too many tables requested (N); limit is 50 per call`.
 - The limit of 50 is the default of `CUBRID_MCP_MAX_ROW_COUNT_TABLES` (per connection: `CUBRID_<NAME>_MCP_MAX_ROW_COUNT_TABLES`).
 - Empty list (`[]`): counts nothing and returns `"tables": []`.
+- A requested name longer than 128 characters that is unknown or ambiguous is not echoed whole, in the `table` field here or in the `unknown table` and `ambiguous table name` errors of the other table tools: it shows its first 32 characters and its length, as `<first 32 characters>... (N characters)`. Shorter names are echoed as given.
 
 Example: `table_row_counts(table_names=["product", "note", "missing_table"])` returns
 
