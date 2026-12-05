@@ -706,10 +706,11 @@ def _coerce(value: Any, max_inline_binary_bytes: int = 256) -> Any:
     if value is None or isinstance(value, (bool, int, float, str)):
         return value
     if isinstance(value, (bytes, bytearray)):
-        data = bytes(value)
-        if len(data) <= max_inline_binary_bytes:
-            return base64.b64encode(data).decode("ascii")
-        return f"<binary {len(data)} bytes>"
+        size = len(value)
+        # Size-only summaries must not copy an oversized mutable binary buffer.
+        if size > max_inline_binary_bytes:
+            return f"<binary {size} bytes>"
+        return base64.b64encode(bytes(value)).decode("ascii")
     return str(value)
 
 
