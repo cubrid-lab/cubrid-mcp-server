@@ -11,6 +11,7 @@ from pathlib import Path
 
 from fastmcp import Client
 
+from cubrid_mcp_server import __version__ as installed_version
 from cubrid_mcp_server import server
 from cubrid_mcp_server.config import ConnectionRegistry, _parse_bool
 
@@ -162,20 +163,29 @@ def _extract_json_fences(text: str) -> list[str]:
             elif in_json:
                 current.append(line)
 
+    assert not in_json, "unclosed json fence at end of file"
     return blocks
+
+
+def _assert_valid_json_fences(page: str, text: str) -> list[object]:
+    """Parse every fenced json block in ``text`` and fail with block index on syntax errors."""
+    blocks = _extract_json_fences(text)
+    assert blocks, f"{page} has no fenced json blocks"
+    parsed: list[object] = []
+    for index, block in enumerate(blocks, start=1):
+        try:
+            parsed.append(json.loads(block))
+        except json.JSONDecodeError as exc:
+            raise AssertionError(
+                f"{page} fenced json block #{index} is invalid JSON: {exc}"
+            ) from exc
+    return parsed
 
 
 def _validate_readme_mcp_client_section(page: str, heading: str, section: str) -> None:
     """Validate that fenced json blocks in one README client section define mcpServers.cubrid."""
-    blocks = _extract_json_fences(section)
-    assert blocks, f"{page} {heading} has no fenced json config block"
-    for index, block in enumerate(blocks, start=1):
-        try:
-            payload = json.loads(block)
-        except json.JSONDecodeError as exc:
-            raise AssertionError(
-                f"{page} {heading} json block #{index} is invalid JSON: {exc}"
-            ) from exc
+    payloads = _assert_valid_json_fences(f"{page} {heading}", section)
+    for index, payload in enumerate(payloads, start=1):
         assert isinstance(payload, dict), f"{page} {heading} block #{index} must be a JSON object"
         servers = payload.get("mcpServers")
         assert isinstance(servers, dict), (
@@ -191,6 +201,45 @@ def _validate_readme_mcp_client_section(page: str, heading: str, section: str) -
         )
         env = cubrid.get("env")
         assert isinstance(env, dict), f"{page} {heading} block #{index} missing env object"
+
+
+def test_tools_reference_json_examples_are_valid_json() -> None:
+    """Every fenced json result example in English and Korean TOOLS.md must parse cleanly (#601)."""
+    for page, text in RESOURCE_PAGES.items():
+        _assert_valid_json_fences(page, text)
+
+    nested_non_json = "````markdown\n```json\n{not valid json}\n```\n````\n"
+    assert _extract_json_fences(nested_non_json) == []
+
+    malformed_doc = '### Example\n\n```json\n{"ok": true,}\n```\n'
+    try:
+        _assert_valid_json_fences("docs/TOOLS.md", malformed_doc)
+    except AssertionError:
+        pass
+    else:
+        raise AssertionError("Expected malformed fenced json block to fail validation")
+
+
+def test_json_fence_extractor_rejects_unclosed_json_fence() -> None:
+    """A json fence left open at EOF must fail instead of being skipped silently (#601)."""
+    try:
+        _extract_json_fences('```json\n{"ok": true}\n')
+    except AssertionError as exc:
+        assert "unclosed json fence" in str(exc), str(exc)
+    else:
+        raise AssertionError("unclosed json fence was accepted")
+
+
+def test_json_fence_validator_rejects_malformed_block() -> None:
+    """Proves the validator fails on broken JSON, so the main test cannot pass silently (#601)."""
+    sample = '### Example\n\n```json\n{"ok": true,}\n```\n'
+    assert len(_extract_json_fences(sample)) == 1, "extractor must find the sample fence"
+    try:
+        _assert_valid_json_fences("sample.md", sample)
+    except AssertionError as exc:
+        assert "invalid JSON" in str(exc), str(exc)
+    else:
+        raise AssertionError("malformed json block was accepted")
 
 
 def test_readme_mcp_client_json_snippets_are_valid() -> None:
@@ -229,6 +278,7 @@ def test_readme_mcp_client_json_snippets_are_valid() -> None:
         raise AssertionError("Expected client snippet missing env to fail validation")
 
 
+
 async def test_tools_md_lists_every_tool_and_prompt_and_resource() -> None:
     async with Client(server.mcp) as client:
         tools = {tool.name for tool in await client.list_tools()}
@@ -241,6 +291,7 @@ async def test_tools_md_lists_every_tool_and_prompt_and_resource() -> None:
     tools.add("execute_write")
     for name in tools:
         assert f"#### `{name}(" in TOOLS_MD, f"tool {name} missing from docs/TOOLS.md"
+        assert f"#### `{name}(" in TOOLS_KO, f"tool {name} missing from docs/ko/TOOLS.md"
     for page, section in PROMPT_SECTIONS.items():
         for name in prompts:
             assert f"| `{name}` |" in section, f"prompt {name} missing from {page} Prompts section"
@@ -348,6 +399,48 @@ def _config_defaults() -> dict[str, object]:
     }
 
 
+def _manifest_version_drift(
+    manifest: dict, package_version: str, release_version: str
+) -> list[str]:
+    """Version fields in .mcpb/server.json that differ from the package version."""
+    drift = []
+    for field, value in [("version", manifest.get("version"))] + [
+        (f"packages[{i}].version", package.get("version"))
+        for i, package in enumerate(manifest.get("packages", []))
+    ]:
+        if value != package_version:
+            drift.append(f"{field}={value!r}")
+    if release_version != package_version:
+        drift.append(f"release-please manifest={release_version!r}")
+    return drift
+
+
+def _committed_versions() -> tuple[dict, str, str]:
+    manifest = json.loads((ROOT / ".mcpb" / "server.json").read_text(encoding="utf-8"))
+    release = json.loads((ROOT / ".release-please-manifest.json").read_text(encoding="utf-8"))
+    return manifest, installed_version, release["."]
+
+
+def test_registry_manifest_versions_match_package_version() -> None:
+    manifest, package_version, release_version = _committed_versions()
+    assert manifest["packages"], "server.json lists no packages"
+    assert _manifest_version_drift(manifest, package_version, release_version) == []
+
+
+def test_registry_manifest_version_check_reports_drift() -> None:
+    manifest, package_version, release_version = _committed_versions()
+    drifted = json.loads(json.dumps(manifest))
+    drifted["version"] = "0.0.0-drift"
+    drifted["packages"][0]["version"] = "0.0.0-drift"
+
+    drift = _manifest_version_drift(drifted, package_version, release_version)
+
+    assert drift == ["version='0.0.0-drift'", "packages[0].version='0.0.0-drift'"]
+    assert _manifest_version_drift(manifest, package_version, "0.0.0-drift") == [
+        "release-please manifest='0.0.0-drift'"
+    ]
+
+
 def test_readme_optional_settings_match_config_defaults() -> None:
     expected = _config_defaults()
     for page, marker in README_TABLE_MARKERS.items():
@@ -367,7 +460,6 @@ def test_readme_optional_settings_match_config_defaults() -> None:
 
 
 def test_changelog_lint_rejects_duplicate_subsection_heading(tmp_path: Path) -> None:
-
     script = ROOT / "scripts" / "lint_changelog.py"
     scripts_dir = tmp_path / "scripts"
     scripts_dir.mkdir()
