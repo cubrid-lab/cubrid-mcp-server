@@ -130,6 +130,7 @@ def test_quickstart_windows_command_example_is_valid_json() -> None:
             command == "C:\\Users\\you\\cubrid-quickstart\\.venv\\Scripts\\cubrid-mcp-server.exe"
         ), page
 
+
 def _extract_json_fences(text: str) -> list[str]:
     """Extract raw contents of top-level fenced json blocks, tracking enclosing fence boundaries."""
     blocks: list[str] = []
@@ -161,6 +162,7 @@ def _extract_json_fences(text: str) -> list[str]:
             elif in_json:
                 current.append(line)
 
+    assert not in_json, "unclosed json fence at end of file"
     return blocks
 
 
@@ -173,7 +175,9 @@ def _assert_valid_json_fences(page: str, text: str) -> list[object]:
         try:
             parsed.append(json.loads(block))
         except json.JSONDecodeError as exc:
-            raise AssertionError(f"{page} fenced json block #{index} is invalid JSON: {exc}") from exc
+            raise AssertionError(
+                f"{page} fenced json block #{index} is invalid JSON: {exc}"
+            ) from exc
     return parsed
 
 
@@ -182,13 +186,7 @@ def test_tools_reference_json_examples_are_valid_json() -> None:
     for page, text in RESOURCE_PAGES.items():
         _assert_valid_json_fences(page, text)
 
-    nested_non_json = (
-        "````markdown\n"
-        "```json\n"
-        "{not valid json}\n"
-        "```\n"
-        "````\n"
-    )
+    nested_non_json = "````markdown\n```json\n{not valid json}\n```\n````\n"
     assert _extract_json_fences(nested_non_json) == []
 
     malformed_doc = '### Example\n\n```json\n{"ok": true,}\n```\n'
@@ -198,6 +196,16 @@ def test_tools_reference_json_examples_are_valid_json() -> None:
         pass
     else:
         raise AssertionError("Expected malformed fenced json block to fail validation")
+
+
+def test_json_fence_extractor_rejects_unclosed_json_fence() -> None:
+    """A json fence left open at EOF must fail instead of being skipped silently (#601)."""
+    try:
+        _extract_json_fences('```json\n{"ok": true}\n')
+    except AssertionError as exc:
+        assert "unclosed json fence" in str(exc), str(exc)
+    else:
+        raise AssertionError("unclosed json fence was accepted")
 
 
 def test_json_fence_validator_rejects_malformed_block() -> None:
