@@ -76,7 +76,7 @@ def test_pass_counts_and_console_line_match_summary(
 
 @pytest.mark.parametrize("kind", ["fail", "error"])
 def test_failure_or_error_is_fail_even_with_exit_zero(tmp_path: Path, kind: str) -> None:
-    junit(tmp_path, "pass", kind)
+    junit(tmp_path, kind)
     assert summarize(tmp_path, 0)["status"] == "FAIL"
 
 
@@ -103,12 +103,23 @@ def test_nonzero_exit_without_failed_tests_is_fail(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize("kinds", [("skip",), ("skip", "xfail"), ()], ids=["skip", "mixed", "none"])
-@pytest.mark.parametrize("exit_code", [0, 5])
-def test_nothing_passed_is_incomplete_never_pass(
-    tmp_path: Path, kinds: tuple[str, ...], exit_code: int
+@pytest.mark.parametrize(("exit_code", "expected_status"), [(0, "INCOMPLETE"), (5, "FAIL")])
+def test_summary_without_passes_uses_exit_code(
+    tmp_path: Path, kinds: tuple[str, ...], exit_code: int, expected_status: str
 ) -> None:
     junit(tmp_path, *kinds)
-    assert summarize(tmp_path, exit_code)["status"] == "INCOMPLETE"
+    summary = summarize(tmp_path, exit_code)
+    assert summary["status"] == expected_status
+    assert summary["exit_code"] == exit_code
+    assert summary["counts"] == {
+        "selected": len(kinds),
+        "passed": 0,
+        "failed": 0,
+        "errors": 0,
+        "skipped": kinds.count("skip"),
+        "xfailed": kinds.count("xfail"),
+        "xpassed": 0,
+    }
 
 
 def test_missing_junit_is_incomplete_after_success_and_fail_after_failure(tmp_path: Path) -> None:
