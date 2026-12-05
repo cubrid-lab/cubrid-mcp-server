@@ -278,7 +278,6 @@ def test_readme_mcp_client_json_snippets_are_valid() -> None:
         raise AssertionError("Expected client snippet missing env to fail validation")
 
 
-
 async def test_tools_md_lists_every_tool_and_prompt_and_resource() -> None:
     async with Client(server.mcp) as client:
         tools = {tool.name for tool in await client.list_tools()}
