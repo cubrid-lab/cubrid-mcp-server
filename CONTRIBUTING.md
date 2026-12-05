@@ -64,6 +64,42 @@ available; it exits non-zero, without a success line, if any is missing. Docker
 is reported but optional (only `make integration` and the `docker-*` targets need it). `make help` lists
 every target, grouped by purpose.
 
+### Windows (PowerShell)
+
+The commands above assume a POSIX shell and GNU Make. On Windows, the same editable
+install and an offline test run work from PowerShell with the `py` launcher and
+`python -m`, without `source`, `make` or Docker:
+
+```powershell
+git clone https://github.com/cubrid-lab/cubrid-mcp-server.git
+cd cubrid-mcp-server
+py -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip   # the dev group needs pip >= 25.1
+
+# Editable install plus the dev dependency group (what `make install` runs)
+python -m pip install -e . --group dev
+
+# Offline unit tests (what `make test` runs, without coverage or test-results/)
+python -m pytest -m "not integration"
+
+# Lint, format and type checks (what `make check` runs)
+python -m ruff check .
+python -m ruff format --check .
+python -m mypy cubrid_mcp_server
+```
+
+`py -m venv .venv` uses the newest Python the launcher finds; pick a version with
+`py -3.12 -m venv .venv` (`py --list` shows the installed ones). If `Activate.ps1` is
+refused because running scripts is disabled, allow it for the current PowerShell
+session only with `Set-ExecutionPolicy -Scope Process -ExecutionPolicy RemoteSigned`,
+or skip activation and call `.\.venv\Scripts\python.exe` in place of `python`. The
+pytest command does not enforce the coverage floor; add
+`--cov=cubrid_mcp_server --cov-report=term-missing` to check it as `make test` does.
+`make integration`, `make verify` and the `docker-*` targets still need GNU Make and
+Docker; run them from WSL or another POSIX shell. CI runs on Linux only, so these
+Windows commands are not checked by CI.
+
 ## Local Checks Before Pushing
 
 The Makefile is the canonical interface: CI's lint, type, unit and live jobs call
