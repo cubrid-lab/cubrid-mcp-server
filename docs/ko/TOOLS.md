@@ -278,7 +278,7 @@ CUBRID `SHOW TRACE`를 통해 `SELECT`/`WITH` 문의 실행 계획/트레이스�
 - 명시적 리스트: 해당 테이블을 카운트하며, 50개를 넘으면 `too many tables requested (N); limit is 50 per call` 오류가 발생합니다.
 - 50개 제한은 `CUBRID_MCP_MAX_ROW_COUNT_TABLES`의 기본값입니다(연결별: `CUBRID_<NAME>_MCP_MAX_ROW_COUNT_TABLES`).
 - 빈 리스트(`[]`): 아무것도 카운트하지 않고 `"tables": []`를 반환합니다.
-- 알 수 없거나 모호한 128자 초과 이름은 여기의 `table` 필드에서도, 다른 테이블 도구의 `unknown table`·`ambiguous table name` 오류에서도 전체가 그대로 반환되지 않고 앞 32자와 길이로 표시됩니다(형식: `<앞 32자>... (N characters)`). 더 짧은 이름은 입력한 그대로 반환됩니다.
+- 알 수 없거나 모호한 128자 초과 이름은 여기의 `table` 필드에서도, 다른 테이블 도구의 `unknown table`·`ambiguous table name` 오류에서도 전체가 그대로 반환되지 않고 길이만 담은 자리표시자로 대체되어 이름의 어떤 부분도 반복되지 않습니다(형식: `<name of N characters>`). 더 짧은 이름은 입력한 그대로 반환됩니다.
 
 예시: `table_row_counts(table_names=["product", "note", "missing_table"])` 응답
 

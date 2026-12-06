@@ -114,28 +114,33 @@ def _all_table_names(connection: str | None = None) -> list[str]:
 
 
 #: Longest table name echoed back whole in an error or result. CUBRID identifiers
-#: are far shorter, so only an oversized, unmatched input is ever shortened.
+#: are far shorter, so only an oversized, unmatched input is ever replaced.
 _MAX_ECHOED_NAME = 128
-#: Characters of an oversized name kept as a prefix in the shortened form.
-_ECHOED_PREFIX = 32
+
+
+def _oversized_name(name: str) -> str:
+    """Placeholder for an oversized name that gives only its length, never any of its text."""
+    return f"<name of {len(name)} characters>"
 
 
 def _echo_name(name: str) -> str:
-    """``name`` as quoted in an error: whole when short, else a prefix and its length.
+    """``name`` as quoted in an error: whole when short, else a placeholder with its length.
 
-    An unknown table name comes from the client, so echoing it unbounded would let
-    one request produce a response far larger than the input needs to be told apart.
+    An unknown table name comes from the client, so echoing it, or even a prefix of
+    it, could repeat text the client should not see back (for example a pasted
+    secret) and would let one request produce a response far larger than the input
+    needs to be told apart.
     """
     if len(name) <= _MAX_ECHOED_NAME:
         return repr(name)
-    return f"{name[:_ECHOED_PREFIX]!r}... ({len(name)} characters)"
+    return _oversized_name(name)
 
 
 def _bounded_name(name: str) -> str:
-    """``name`` as reported in a ``table_row_counts`` entry: whole when short, else shortened like :func:`_echo_name`."""
+    """``name`` as reported in a ``table_row_counts`` entry: whole when short, else the :func:`_echo_name` placeholder."""
     if len(name) <= _MAX_ECHOED_NAME:
         return name
-    return f"{name[:_ECHOED_PREFIX]}... ({len(name)} characters)"
+    return _oversized_name(name)
 
 
 def _match_table(
