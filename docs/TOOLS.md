@@ -16,7 +16,7 @@ New to the server? Pick the row that matches what you want to do, then read that
 | Read values with SQL | [`execute_query`](#execute_querysql-connectionnone) (read-only statements only) |
 | See how a query will run | [`explain_query`](#explain_querysql-connectionnone) (runs the `SELECT` or `WITH` statement to collect the plan, then rolls back) |
 
-Read-only is the default. [`execute_write`](#execute_writesql-connectionnone) is the only tool that changes data, and it does not exist unless write mode is turned on (`CUBRID_MCP_WRITE=1`); see the [Security Model](SECURITY_MODEL.md).
+Read-only is the default. [`execute_write`](#execute_writesql-connectionnone) is the only tool that changes data, and it does not exist unless write mode is turned on (`CUBRID_MCP_WRITE=1`, or `CUBRID_<NAME>_MCP_WRITE=1` on any connection); see the [Security Model](SECURITY_MODEL.md).
 
 ## Tools
 
@@ -37,6 +37,8 @@ CREATE SERIAL order_no START WITH 1000 INCREMENT BY 10;
 The table, schema and index examples ran on this schema as created. Two writes ran next: `execute_write(sql="INSERT INTO note (body) VALUES ('first note')")`, shown under `execute_write`, and `execute_write(sql="INSERT INTO note (body) VALUES ('second note')")`, which returned the same `{"affected_rows": 1}`. They ran before `execute_query`, `explain_query`, `table_row_counts`, `list_serials` and `health_check`, so those examples see two `note` rows and the `note_ai_id` serial at `2`.
 
 Each response is the tool's JSON text content, pretty-printed. Values such as `server_version` and serial values depend on your server.
+
+These examples were captured in a controlled documentation fixture: a write-enabled session (`CUBRID_MCP_WRITE=1`) running as `dba`. That is not the default or recommended MCP account. For normal use, run the server as a least-privilege `mcp_reader` account, as in the [Quick Start](quickstart.md#step-3-prepare-the-sample-table-and-the-read-only-account) and the [Security Model](SECURITY_MODEL.md#layer-1).
 
 ### Schema inspection
 
@@ -238,7 +240,7 @@ Runs **read-only** SQL (`SELECT`, `SHOW`, `DESC`, `DESCRIBE`, `WITH`) and only s
 - statement length capped at `CUBRID_MCP_MAX_SQL_LENGTH` (default 65536),
 - per-statement socket read timeout of `CUBRID_MCP_QUERY_TIMEOUT` seconds (default 30).
 
-Multi-statement and empty (comment-only or `;`-only) input is rejected, also with `CUBRID_MCP_READONLY=0`. Comments (`--`, `//`, `/* ... */`), quotes and `;` are read with CUBRID's rules, so a comment cannot hide the leading keyword; input with an unterminated quote, or with a backslash that would change where a quote ends, is rejected. Binary values up to `CUBRID_MCP_MAX_INLINE_BINARY_BYTES` bytes (default 256) are base64-encoded; larger ones are summarized (`<binary N bytes>`).
+Multi-statement and empty (comment-only or `;`-only) input is rejected, also with `CUBRID_MCP_READONLY=0`. Comments (`--`, `//`, `/* ... */`), quotes and `;` are read with CUBRID's rules, so a comment cannot hide the leading keyword; input with an unterminated quote, or with a backslash that would change where a quote ends, is rejected. Binary values up to `CUBRID_MCP_MAX_INLINE_BINARY_BYTES` bytes (default 256) are base64-encoded; larger ones are summarized (`<binary N bytes>`). A non-finite floating-point value, which JSON cannot represent as a number, is returned as the string `"NaN"`, `"Infinity"` or `"-Infinity"`; finite numbers stay numbers.
 
 `execute_query` also rejects `INCR`, `DECR`, the serial advances `NEXT_VALUE`, `NEXTVAL` and `SERIAL_NEXT_VALUE`, and the click counter `WITH INCREMENT FOR` / `WITH DECREMENT FOR`, in any case, bare or quoted and anywhere in the statement: they change data inside a `SELECT`, the rollback does not undo them, and a `SELECT`-only grant does not prevent them. `CURRENT_VALUE`, `CURRVAL` and `SERIAL_CURRENT_VALUE` stay allowed. With `CUBRID_MCP_READONLY=0` `execute_query` rejects these forms too. See the [Security Model](SECURITY_MODEL.md).
 

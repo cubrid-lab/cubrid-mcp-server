@@ -18,7 +18,7 @@
 | SQL로 값 읽기 | [`execute_query`](#execute_querysql-connectionnone)(읽기 전용 문장만) |
 | 쿼리가 어떻게 실행되는지 보기 | [`explain_query`](#explain_querysql-connectionnone)(계획을 얻기 위해 `SELECT`/`WITH` 문을 실제로 실행한 뒤 롤백) |
 
-기본값은 읽기 전용입니다. 데이터를 바꾸는 도구는 [`execute_write`](#execute_writesql-connectionnone) 하나뿐이며, 쓰기 모드를 켜지 않으면(`CUBRID_MCP_WRITE=1`) 이 도구는 존재하지 않습니다. [보안 모델](SECURITY_MODEL.md)을 참고하세요.
+기본값은 읽기 전용입니다. 데이터를 바꾸는 도구는 [`execute_write`](#execute_writesql-connectionnone) 하나뿐이며, 쓰기 모드를 켜지 않으면(`CUBRID_MCP_WRITE=1` 또는 어느 연결에든 `CUBRID_<NAME>_MCP_WRITE=1`) 이 도구는 존재하지 않습니다. [보안 모델](SECURITY_MODEL.md)을 참고하세요.
 
 ## 도구
 
@@ -39,6 +39,8 @@ CREATE SERIAL order_no START WITH 1000 INCREMENT BY 10;
 테이블·스키마·인덱스 예시는 위 스키마를 만든 직후에 실행했습니다. 그다음 쓰기 두 개, 즉 `execute_write` 아래에 있는 `execute_write(sql="INSERT INTO note (body) VALUES ('first note')")`와 같은 `{"affected_rows": 1}`을 반환한 `execute_write(sql="INSERT INTO note (body) VALUES ('second note')")`를 `execute_query`, `explain_query`, `table_row_counts`, `list_serials`, `health_check`보다 먼저 실행했으므로, 이 예시들에서는 `note`에 2행이 있고 `note_ai_id` 시리얼 값이 `2`입니다.
 
 각 응답은 도구의 JSON 텍스트 콘텐츠를 보기 좋게 정렬한 것입니다. `server_version`이나 시리얼 값 등은 서버에 따라 다릅니다.
+
+이 예시는 통제된 문서 수집 환경에서 캡처했습니다. 즉 `CUBRID_MCP_WRITE=1`이 켜진 세션을 `dba`로 실행한 결과이며, 기본값이나 권장 MCP 계정이 아닙니다. 일반적인 사용에서는 [빠른 시작](quickstart.md#step-3-prepare-the-sample-table-and-the-read-only-account)과 [보안 모델](SECURITY_MODEL.md#layer-1)에서처럼 최소 권한 `mcp_reader` 계정으로 서버를 실행하세요.
 
 ### 스키마 조회
 
@@ -240,7 +242,7 @@ CUBRID `CLASS` 상속 관계 — 어느 테이블이 어느 테이블을 상속�
 - 문장 길이는 `CUBRID_MCP_MAX_SQL_LENGTH`로 제한 (기본 65536)
 - 문장별 소켓 읽기 타임아웃 `CUBRID_MCP_QUERY_TIMEOUT`초 (기본 30)
 
-다중 문장 입력과 빈 입력(주석만 있거나 `;`만 있는 입력)은 `CUBRID_MCP_READONLY=0`에서도 거부됩니다. 주석(`--`, `//`, `/* ... */`), 따옴표, `;`는 CUBRID 규칙으로 읽으므로 주석이 선행 키워드를 숨길 수 없습니다. 닫히지 않은 따옴표가 있거나 백슬래시 때문에 따옴표가 끝나는 위치가 달라질 수 있는 입력은 거부됩니다. 바이너리 값은 `CUBRID_MCP_MAX_INLINE_BINARY_BYTES`바이트(기본 256) 이하이면 base64로 인코딩되고, 더 크면 요약됩니다(`<binary N bytes>`).
+다중 문장 입력과 빈 입력(주석만 있거나 `;`만 있는 입력)은 `CUBRID_MCP_READONLY=0`에서도 거부됩니다. 주석(`--`, `//`, `/* ... */`), 따옴표, `;`는 CUBRID 규칙으로 읽으므로 주석이 선행 키워드를 숨길 수 없습니다. 닫히지 않은 따옴표가 있거나 백슬래시 때문에 따옴표가 끝나는 위치가 달라질 수 있는 입력은 거부됩니다. 바이너리 값은 `CUBRID_MCP_MAX_INLINE_BINARY_BYTES`바이트(기본 256) 이하이면 base64로 인코딩되고, 더 크면 요약됩니다(`<binary N bytes>`). JSON이 숫자로 표현할 수 없는 비유한 부동소수점 값은 문자열 `"NaN"`, `"Infinity"`, `"-Infinity"`로 반환되며, 유한한 숫자는 그대로 숫자입니다.
 
 `execute_query`는 `INCR`, `DECR`, 시리얼 증가 `NEXT_VALUE`, `NEXTVAL`, `SERIAL_NEXT_VALUE`, 클릭 카운터 `WITH INCREMENT FOR` / `WITH DECREMENT FOR`도 대소문자, 따옴표 여부, 문장 내 위치와 무관하게 거부합니다. 이들은 `SELECT` 안에서 데이터를 바꾸고, 롤백으로 되돌려지지 않으며, `SELECT` 권한만으로 막을 수 없습니다. `CURRENT_VALUE`, `CURRVAL`, `SERIAL_CURRENT_VALUE`는 계속 허용됩니다. `CUBRID_MCP_READONLY=0`이어도 `execute_query`는 이 형태를 거부합니다. [보안 모델](SECURITY_MODEL.md)을 참고하세요.
 
