@@ -13,9 +13,9 @@
 
 [![2026 Open Source Developer Contest - Bronze Award](https://img.shields.io/badge/2026_Open_Source_Developer_Contest-Bronze_Award-93602F?style=flat)](https://www.oss.kr/pages/10/4716)
 
-2026 오픈소스 개발자대회에서 동상(큐브리드 대표상)을 수상한 CUBRID Lab Python 생태계의 구성 프로젝트입니다.
+2026 오픈소스 개발자대회에서 동상을 수상한 CUBRID Lab Python 생태계의 구성 프로젝트입니다.
 
-<img src="https://github.com/cubrid-lab/cubrid-mcp-server/raw/main/docs/demo.gif" alt="터미널 녹화: MCP 클라이언트가 도구 목록을 확인하고 all_table_names를 호출하며, execute_query가 DROP TABLE을 거부함" width="100%"/>
+<img src="https://raw.githubusercontent.com/cubrid-lab/cubrid-mcp-server/main/docs/demo.gif" alt="터미널 녹화: MCP 클라이언트가 도구 목록을 확인하고 all_table_names를 호출하며, execute_query가 DROP TABLE을 거부함" width="100%"/>
 
 <sub>실제 MCP stdio 세션의 터미널 녹화입니다(<code>demos/mcp_demo.py</code>, <code>demos/record_demo.sh</code>로 녹화).</sub>
 
