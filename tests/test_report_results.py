@@ -76,7 +76,7 @@ def test_pass_counts_and_console_line_match_summary(
 
 @pytest.mark.parametrize("kind", ["fail", "error"])
 def test_failure_or_error_is_fail_even_with_exit_zero(tmp_path: Path, kind: str) -> None:
-    junit(tmp_path, "pass", kind)
+    junit(tmp_path, kind)
     assert summarize(tmp_path, 0)["status"] == "FAIL"
 
 
@@ -103,12 +103,23 @@ def test_nonzero_exit_without_failed_tests_is_fail(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize("kinds", [("skip",), ("skip", "xfail"), ()], ids=["skip", "mixed", "none"])
-@pytest.mark.parametrize("exit_code", [0, 5])
-def test_nothing_passed_is_incomplete_never_pass(
-    tmp_path: Path, kinds: tuple[str, ...], exit_code: int
+@pytest.mark.parametrize(("exit_code", "expected_status"), [(0, "INCOMPLETE"), (5, "FAIL")])
+def test_summary_without_passes_uses_exit_code(
+    tmp_path: Path, kinds: tuple[str, ...], exit_code: int, expected_status: str
 ) -> None:
     junit(tmp_path, *kinds)
-    assert summarize(tmp_path, exit_code)["status"] == "INCOMPLETE"
+    summary = summarize(tmp_path, exit_code)
+    assert summary["status"] == expected_status
+    assert summary["exit_code"] == exit_code
+    assert summary["counts"] == {
+        "selected": len(kinds),
+        "passed": 0,
+        "failed": 0,
+        "errors": 0,
+        "skipped": kinds.count("skip"),
+        "xfailed": kinds.count("xfail"),
+        "xpassed": 0,
+    }
 
 
 def test_missing_junit_is_incomplete_after_success_and_fail_after_failure(tmp_path: Path) -> None:
@@ -116,6 +127,117 @@ def test_missing_junit_is_incomplete_after_success_and_fail_after_failure(tmp_pa
     assert summarize(tmp_path, 2)["status"] == "FAIL"
     (tmp_path / "junit.xml").write_text("not xml")
     assert summarize(tmp_path, 0)["status"] == "INCOMPLETE"
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        b"<!DOCTYPE testsuites><testsuites><testsuite><testcase name='p'/></testsuite></testsuites>",
+        b"<!doctype testsuites><testsuites><testsuite><testcase name='p'/></testsuite></testsuites>",
+        (
+            b"<!DOCTYPE testsuites [<!ENTITY xxe 'ok'>]>"
+            b"<testsuites><testsuite><testcase name='p'/></testsuite></testsuites>"
+        ),
+        b"<!ENTITY xxe 'ok'><testsuites><testsuite><testcase name='p'/></testsuite></testsuites>",
+        b"<testsuites>\x00<testsuite><testcase name='p'/></testsuite></testsuites>",
+        b"\xff\xfe<testsuites><testsuite><testcase name='p'/></testsuite></testsuites>",
+        (
+            b'<?xml version="1.0" encoding="unknown-codec"?>'
+            b"<testsuites><testsuite><testcase name='p'/></testsuite></testsuites>"
+        ),
+        (
+            '<?xml version="1.0" encoding="UTF-16"?>'
+            '<!DOCTYPE testsuites [<!ENTITY x "EXPANDED">]>'
+            '<testsuites><testsuite><testcase name="&x;"/></testsuite></testsuites>'
+        ).encode("utf-16"),
+        (
+            '<?xml version="1.0" encoding="UTF-16"?>'
+            '<!DOCTYPE testsuites [<!ENTITY x "EXPANDED">]>'
+            '<testsuites><testsuite><testcase name="&x;"/></testsuite></testsuites>'
+        ).encode("utf-16-le"),
+        (
+            '<?xml version="1.0" encoding="UTF-16"?>'
+            '<!DOCTYPE testsuites [<!ENTITY x "EXPANDED">]>'
+            '<testsuites><testsuite><testcase name="&x;"/></testsuite></testsuites>'
+        ).encode("utf-16-be"),
+    ],
+    ids=[
+        "doctype",
+        "doctype-lower",
+        "doctype-entity",
+        "entity",
+        "nul-byte",
+        "invalid-bytes",
+        "unknown-codec",
+        "utf16-bom-dtd",
+        "utf16-le-dtd",
+        "utf16-be-dtd",
+    ],
+)
+def test_junit_with_dtd_entity_nul_or_invalid_bytes_never_passes(
+    tmp_path: Path, payload: bytes
+) -> None:
+    junit_path = tmp_path / "junit.xml"
+    junit_path.write_bytes(payload)
+
+    assert report.parse_junit(junit_path) is None
+    summary_ok = summarize(tmp_path, 0)
+    assert summary_ok["status"] == "INCOMPLETE"
+    assert summary_ok["counts"]["passed"] == 0
+    assert summarize(tmp_path, 1)["status"] == "FAIL"
+
+
+def test_junit_with_declared_non_utf8_encoding_passes(tmp_path: Path) -> None:
+    junit_path = tmp_path / "junit.xml"
+    xml = (
+        '<?xml version="1.0" encoding="iso-8859-1"?>'
+        '<testsuites><testsuite><testcase name="café"/></testsuite></testsuites>'
+    )
+    junit_path.write_bytes(xml.encode("iso-8859-1"))
+
+    summary = summarize(tmp_path, 0)
+    assert summary["status"] == "PASS"
+    assert summary["counts"]["passed"] == 1
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        b"<!DOCTYPE coverage><coverage line-rate='0.99'/>",
+        b"<!ENTITY xxe '1'><coverage line-rate='0.99'/>",
+        b"\xff\xfe<coverage line-rate='0.99'/>",
+        b'<?xml version="1.0" encoding="unknown-codec"?><coverage line-rate="0.99"/>',
+        '<?xml version="1.0" encoding="UTF-16"?><!DOCTYPE coverage><coverage line-rate="0.99"/>'.encode(
+            "utf-16"
+        ),
+        '<?xml version="1.0" encoding="UTF-16"?><!DOCTYPE coverage><coverage line-rate="0.99"/>'.encode(
+            "utf-16-le"
+        ),
+        '<?xml version="1.0" encoding="UTF-16"?><!DOCTYPE coverage><coverage line-rate="0.99"/>'.encode(
+            "utf-16-be"
+        ),
+    ],
+    ids=[
+        "doctype",
+        "entity",
+        "invalid-bytes",
+        "unknown-codec",
+        "utf16-bom-dtd",
+        "utf16-le-dtd",
+        "utf16-be-dtd",
+    ],
+)
+def test_coverage_with_dtd_entity_or_invalid_bytes_is_omitted(
+    tmp_path: Path, payload: bytes
+) -> None:
+    junit(tmp_path, "pass")
+    coverage = tmp_path / "coverage.xml"
+    coverage.write_bytes(payload)
+
+    assert report.parse_coverage(coverage) is None
+    summary = summarize(tmp_path, 0, "--coverage", str(coverage))
+    assert summary["status"] == "PASS"
+    assert "coverage" not in summary
 
 
 def test_explicit_junit_path_is_used(tmp_path: Path) -> None:
@@ -137,8 +259,26 @@ def test_coverage_is_omitted_when_not_measured(tmp_path: Path) -> None:
 
 @pytest.mark.parametrize(
     "content",
-    ["<coverage/>", "<coverage line-rate='abc'/>", "not xml"],
-    ids=["missing-rate", "non-numeric-rate", "invalid-xml"],
+    [
+        "<coverage/>",
+        "<coverage line-rate='abc'/>",
+        "not xml",
+        "<coverage line-rate='nan'/>",
+        "<coverage line-rate='inf'/>",
+        "<coverage line-rate='-inf'/>",
+        "<coverage line-rate='1.01'/>",
+        "<coverage line-rate='-0.01'/>",
+    ],
+    ids=[
+        "missing-rate",
+        "non-numeric-rate",
+        "invalid-xml",
+        "nan-rate",
+        "inf-rate",
+        "neg-inf-rate",
+        "above-one",
+        "below-zero",
+    ],
 )
 def test_unusable_coverage_is_omitted_without_changing_status(tmp_path: Path, content: str) -> None:
     junit(tmp_path, "pass")
@@ -149,6 +289,44 @@ def test_unusable_coverage_is_omitted_without_changing_status(tmp_path: Path, co
 
     assert summary["status"] == "PASS"
     assert "coverage" not in summary
+
+
+def _reject_constant(token: str) -> None:
+    raise ValueError(f"non-standard JSON constant: {token}")
+
+
+@pytest.mark.parametrize("rate", ["nan", "inf", "-inf", "-0.01", "1.01"])
+def test_invalid_coverage_rate_keeps_summary_strict_and_outcome_unchanged(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], rate: str
+) -> None:
+    junit(tmp_path, "pass")
+    coverage = tmp_path / "coverage.xml"
+    coverage.write_text(f"<coverage line-rate='{rate}'/>")
+
+    summarize(tmp_path, 0, "--coverage", str(coverage))
+
+    summary = json.loads((tmp_path / "summary.json").read_text(), parse_constant=_reject_constant)
+    assert "coverage" not in summary
+    assert summary["status"] == "PASS"
+    assert summary["exit_code"] == 0
+    assert summary["counts"]["passed"] == 1
+    line = capsys.readouterr().out
+    assert "PASS" in line and "passed=1" in line
+    assert "coverage=" not in line
+
+
+@pytest.mark.parametrize(("rate", "percent"), [("0", 0.0), ("1", 100.0)])
+def test_coverage_boundary_rates_are_accepted(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], rate: str, percent: float
+) -> None:
+    junit(tmp_path, "pass")
+    coverage = tmp_path / "coverage.xml"
+    coverage.write_text(f"<coverage line-rate='{rate}'/>")
+
+    summary = summarize(tmp_path, 0, "--coverage", str(coverage))
+
+    assert summary["coverage"] == {"line_percent": percent}
+    assert f"coverage={percent:.2f}%" in capsys.readouterr().out
 
 
 def test_coverage_is_rounded_and_printed_to_two_decimals(
