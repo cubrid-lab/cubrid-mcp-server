@@ -11,7 +11,7 @@ import pytest
 from fastmcp import Client
 
 from cubrid_mcp_server import __version__, server
-from cubrid_mcp_server.config import Config
+from cubrid_mcp_server.config import DEFAULT_CONNECTION, Config, ConnectionRegistry
 from cubrid_mcp_server.context import AppContext
 from cubrid_mcp_server.database import Database
 from cubrid_mcp_server.safety import UnsafeSQLError
@@ -658,6 +658,71 @@ def test_schema_resource_unknown_table_raises(fake_db: FakeDatabase) -> None:
     fake_db.queue([("users",)])  # _resolve_table lookup: 'nope' not present
     with pytest.raises(ValueError, match="unknown table"):
         server.schema_resource("nope")
+
+
+# --- Schema resources with a named connection (#582) ---
+
+
+@pytest.fixture
+def two_connections(monkeypatch: pytest.MonkeyPatch) -> tuple[FakeDatabase, FakeDatabase]:
+    """A default and a ``reporting`` connection, each with its own fake database."""
+    default_db, reporting_db = FakeDatabase(), FakeDatabase()
+    registry = ConnectionRegistry(
+        configs={
+            DEFAULT_CONNECTION: _TEST_CONFIG,
+            "reporting": replace(_TEST_CONFIG, database="reports"),
+        },
+        default_name=DEFAULT_CONNECTION,
+    )
+    databases = {DEFAULT_CONNECTION: default_db, "reporting": reporting_db}
+    monkeypatch.setattr(server, "_context", AppContext(registry=registry, databases=databases))
+    return default_db, reporting_db
+
+
+def _queue_described_table(db: FakeDatabase, table: str, column: str, column_type: str) -> None:
+    """Queue the four catalog reads ``describe_table`` makes for a one-column table."""
+    db.queue([(table,)])
+    db.queue([(column, column_type, "NO", None)])
+    db.queue([(column,)])
+    db.queue([(f"pk_{table}", "YES", "YES", "NO", "NO", 1, column, 0, "ASC")])
+
+
+async def test_schema_resources_stay_on_default_while_tools_take_a_connection(
+    two_connections: tuple[FakeDatabase, FakeDatabase],
+) -> None:
+    default_db, reporting_db = two_connections
+    default_db.queue([("users",)])
+    _queue_described_table(default_db, "users", "id", "INTEGER")
+    _queue_described_table(reporting_db, "invoices", "invoice_no", "VARCHAR")
+
+    async with Client(server.mcp) as client:
+        index = json.loads((await client.read_resource("cubrid://schema"))[0].text)
+        table = json.loads((await client.read_resource("cubrid://schema/users"))[0].text)
+
+    assert index == [{"name": "users", "uri": "cubrid://schema/users"}]
+    assert table["table"] == "users"
+    assert [column["name"] for column in table["columns"]] == ["id"]
+    assert reporting_db.calls == []
+
+    default_calls = len(default_db.calls)
+    described = server.describe_table("invoices", connection="reporting")
+
+    assert described["table"] == "invoices"
+    assert [column["name"] for column in described["columns"]] == ["invoice_no"]
+    assert reporting_db.calls
+    assert len(default_db.calls) == default_calls
+
+
+def test_schema_resource_does_not_read_a_table_from_a_named_connection(
+    two_connections: tuple[FakeDatabase, FakeDatabase],
+) -> None:
+    default_db, reporting_db = two_connections
+    default_db.queue([("users",)])
+    reporting_db.queue([("invoices",)])
+
+    with pytest.raises(ValueError, match="unknown table"):
+        server.schema_resource("invoices")
+    assert reporting_db.calls == []
 
 
 async def test_initialize_reports_package_version() -> None:
