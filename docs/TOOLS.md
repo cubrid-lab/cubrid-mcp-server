@@ -14,7 +14,7 @@ New to the server? Pick the row that matches what you want to do, then read that
 | Find table names | [`all_table_names`](#all_table_namesconnectionnone), or [`filter_table_names`](#filter_table_namessubstring-connectionnone) when the schema is large |
 | Inspect one table (columns, primary key, indexes) | [`describe_table`](#describe_tabletable_name-connectionnone) |
 | Read values with SQL | [`execute_query`](#execute_querysql-connectionnone) (read-only statements only) |
-| See how a query will run | [`explain_query`](#explain_querysql-connectionnone) (runs the `SELECT` or `WITH` statement to collect the plan, then rolls back) |
+| See how a query will run | [`explain_query`](#explain_querysql-connectionnone) (runs the `SELECT` or `WITH` statement to collect the plan, then rolls back as best-effort cleanup) |
 
 Read-only is the default. [`execute_write`](#execute_writesql-connectionnone) is the only tool that changes data, and it does not exist unless write mode is turned on (`CUBRID_MCP_WRITE=1`, or `CUBRID_<NAME>_MCP_WRITE=1` on any connection); see the [Security Model](SECURITY_MODEL.md).
 

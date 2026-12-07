@@ -16,7 +16,7 @@
 | 테이블 이름 찾기 | [`all_table_names`](#all_table_namesconnectionnone), 스키마가 크면 [`filter_table_names`](#filter_table_namessubstring-connectionnone) |
 | 한 테이블 살펴보기(컬럼, 기본 키, 인덱스) | [`describe_table`](#describe_tabletable_name-connectionnone) |
 | SQL로 값 읽기 | [`execute_query`](#execute_querysql-connectionnone)(읽기 전용 문장만) |
-| 쿼리가 어떻게 실행되는지 보기 | [`explain_query`](#explain_querysql-connectionnone)(계획을 얻기 위해 `SELECT`/`WITH` 문을 실제로 실행한 뒤 롤백) |
+| 쿼리가 어떻게 실행되는지 보기 | [`explain_query`](#explain_querysql-connectionnone)(계획을 얻기 위해 `SELECT`/`WITH` 문을 실제로 실행한 뒤 최선을 다해 롤백) |
 
 기본값은 읽기 전용입니다. 데이터를 바꾸는 도구는 [`execute_write`](#execute_writesql-connectionnone) 하나뿐이며, 쓰기 모드를 켜지 않으면(`CUBRID_MCP_WRITE=1` 또는 어느 연결에든 `CUBRID_<NAME>_MCP_WRITE=1`) 이 도구는 존재하지 않습니다. [보안 모델](SECURITY_MODEL.md)을 참고하세요.
 
