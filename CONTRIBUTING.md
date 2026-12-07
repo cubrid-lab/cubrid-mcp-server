@@ -64,6 +64,52 @@ available; it exits non-zero, without a success line, if any is missing. Docker
 is reported but optional (only `make integration` and the `docker-*` targets need it). `make help` lists
 every target, grouped by purpose.
 
+### Windows (PowerShell)
+
+The commands above assume a POSIX shell and GNU Make. On Windows, the same editable
+install and an offline test run work from PowerShell with the `py` launcher and
+`python -m`, without `source`, `make` or Docker:
+
+```powershell
+git clone https://github.com/cubrid-lab/cubrid-mcp-server.git
+cd cubrid-mcp-server
+py -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip   # the dev group needs pip >= 25.1
+
+# Editable install plus the dev dependency group (what `make install` runs)
+python -m pip install -e . --group dev
+
+# Offline smoke test: the server unit tests (mocked database, no POSIX shell needed)
+python -m pytest tests/test_server.py
+
+# Lint, format and type checks (what `make check` runs)
+python -m ruff check .
+python -m ruff format --check .
+python -m mypy cubrid_mcp_server
+```
+
+`py -m venv .venv` uses the newest Python the launcher finds; pick a version with
+`py -3.12 -m venv .venv` (`py --list` shows the installed ones). If `Activate.ps1` is
+refused because running scripts is disabled, allow it for the current PowerShell
+session only with `Set-ExecutionPolicy -Scope Process -ExecutionPolicy RemoteSigned`,
+or skip activation and call `.\.venv\Scripts\python.exe` in place of `python`. The
+smoke test above is deliberately narrow: `tests/test_server.py` exercises the server
+tools against a mocked database and needs only the package and dev-group dependencies
+installed above — no `bash`, GNU Make or Docker — so it runs the same in PowerShell as
+in a POSIX shell. It is a first check, not the full suite: the broader offline run
+(`python -m pytest -m "not integration"`) is not platform-neutral, because it also
+collects POSIX-only tests — `tests/test_ci_scope.py` invokes `bash` unconditionally,
+`tests/test_makefile.py` needs GNU Make, and `tests/test_run_verify.py` and
+`tests/test_run_integration.py` import `signal.SIGHUP`, which does not exist on
+Windows. Run the full suite, the coverage gate (`make test`, with its 95% floor) and
+the `make integration`, `make verify` and `docker-*` targets from WSL or another
+POSIX environment instead: it needs a POSIX Python, not just a POSIX shell — a
+shell such as Git Bash driving a native Windows Python still hits the same
+`signal.SIGHUP` and `bash` limits — so use WSL or another environment with POSIX
+Python. CI runs on Linux only, so these Windows commands are not checked
+by CI and have not been verified on a real Windows machine.
+
 ## Local Checks Before Pushing
 
 The Makefile is the canonical interface: CI's lint, type, unit and live jobs call

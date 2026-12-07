@@ -4,6 +4,20 @@
 
 `cubrid-mcp-server` exposes its capabilities as MCP **tools**, **resources**, and **prompts**. Every tool accepts an optional `connection` argument (see [Multi-Connection](MULTI_CONNECTION.md)); omitting it targets the `default` connection.
 
+## Which tool to use first
+
+New to the server? Pick the row that matches what you want to do, then read that tool's section below. Every tool in this table only reads from the database.
+
+| You want to… | Start with |
+|---|---|
+| Check that the server can reach the database | [`health_check`](#health_checkconnectionnone) |
+| Find table names | [`all_table_names`](#all_table_namesconnectionnone), or [`filter_table_names`](#filter_table_namessubstring-connectionnone) when the schema is large |
+| Inspect one table (columns, primary key, indexes) | [`describe_table`](#describe_tabletable_name-connectionnone) |
+| Read values with SQL | [`execute_query`](#execute_querysql-connectionnone) (read-only statements only) |
+| See how a query will run | [`explain_query`](#explain_querysql-connectionnone) (runs the `SELECT` or `WITH` statement to collect the plan, then rolls back as best-effort cleanup) |
+
+Read-only is the default. [`execute_write`](#execute_writesql-connectionnone) is the only tool that changes data, and it does not exist unless write mode is turned on (`CUBRID_MCP_WRITE=1`, or `CUBRID_<NAME>_MCP_WRITE=1` on any connection); see the [Security Model](SECURITY_MODEL.md).
+
 ## Tools
 
 The examples under each tool are real responses, captured by calling the tools over MCP stdio (FastMCP client) against the `cubrid/cubrid:11.4` Docker image, with `CUBRID_MCP_WRITE=1` and `CUBRID_MCP_MAX_ROWS=3` and this demo schema:
@@ -222,7 +236,7 @@ Example: `list_class_hierarchy(table_name="car")` returns
 Runs **read-only** SQL (`SELECT`, `SHOW`, `DESC`, `DESCRIBE`, `WITH`) and only statements that return a result set. Use `explain_query` for query plans. Output is automatically truncated to respect the model's context window:
 
 - at most `CUBRID_MCP_MAX_ROWS` rows (default 1000),
-- rendered output capped at `CUBRID_MCP_MAX_CHARS` characters (default 4000), counted as the text length of every value across all rows (JSON quotes and separators are not counted; `null` counts 4). Rows are returned while they fit whole. A first row that alone is longer is still returned, cut to the cap: values that fit are kept, the first that does not is shortened to end in `…` (a non-string value becomes `…`), and every later value becomes `…` (an empty string stays empty), so a cut row can exceed the cap by one character per later column. `truncated` is `true` whenever a row was left out or a value was cut,
+- rendered output capped at `CUBRID_MCP_MAX_CHARS` characters (default 4000), counted as the text length of every value across all rows (JSON quotes, separators and escaping, such as a backslash before a quote or an escaped control character, and the response envelope are not counted; `null` counts 4, so this is not a limit on the size of the serialized response). Rows are returned while they fit whole. A first row that alone is longer is still returned, cut to the cap: values that fit are kept, the first that does not is shortened to end in `…` (a non-string value becomes `…`), and every later value becomes `…` (an empty string stays empty), so a cut row can exceed the cap by one character per later column. `truncated` is `true` whenever a row was left out or a value was cut,
 - statement length capped at `CUBRID_MCP_MAX_SQL_LENGTH` (default 65536),
 - per-statement socket read timeout of `CUBRID_MCP_QUERY_TIMEOUT` seconds (default 30).
 
