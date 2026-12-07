@@ -104,7 +104,10 @@ collects POSIX-only tests — `tests/test_ci_scope.py` invokes `bash` unconditio
 `tests/test_run_integration.py` import `signal.SIGHUP`, which does not exist on
 Windows. Run the full suite, the coverage gate (`make test`, with its 95% floor) and
 the `make integration`, `make verify` and `docker-*` targets from WSL or another
-POSIX shell instead. CI runs on Linux only, so these Windows commands are not checked
+POSIX environment instead: it needs a POSIX Python, not just a POSIX shell — a
+shell such as Git Bash driving a native Windows Python still hits the same
+`signal.SIGHUP` and `bash` limits — so use WSL or another environment with POSIX
+Python. CI runs on Linux only, so these Windows commands are not checked
 by CI and have not been verified on a real Windows machine.
 
 ## Local Checks Before Pushing
