@@ -1,6 +1,6 @@
 name: Improvement Idea
 description: Report a rough edge, confusing doc, missing test, or idea in a few sentences; no solution needed.
-labels: ["status: needs triage"]
+labels: ["needs triage"]
 body:
   - type: markdown
     attributes:
