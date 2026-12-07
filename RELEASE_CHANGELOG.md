@@ -1,5 +1,70 @@
 # Changelog
 
+## [0.8.1](https://github.com/cubrid-lab/cubrid-mcp-server/compare/v0.8.0...v0.8.1) (2026-12-07)
+
+
+### Fixed
+
+* bound oversized unknown table names echoed in errors and row counts ([#652](https://github.com/cubrid-lab/cubrid-mcp-server/issues/652)) ([aa8080d](https://github.com/cubrid-lab/cubrid-mcp-server/commit/aa8080df2b401c679841918c0a1f6dca0dd02907))
+* **ci:** require Korean README translation updates ([#527](https://github.com/cubrid-lab/cubrid-mcp-server/issues/527)) ([74aefbd](https://github.com/cubrid-lab/cubrid-mcp-server/commit/74aefbd3b480da930be92405aa8ffc574a4c99e0))
+* **ci:** restrict historical release edits to upstream main ([#533](https://github.com/cubrid-lab/cubrid-mcp-server/issues/533)) ([70bb7c3](https://github.com/cubrid-lab/cubrid-mcp-server/commit/70bb7c37d78eb5113d92a3a97537a53e6f566da2))
+* **demos:** fail the recorded MCP demo when unsafe SQL is accepted ([#593](https://github.com/cubrid-lab/cubrid-mcp-server/issues/593)) ([ab46915](https://github.com/cubrid-lab/cubrid-mcp-server/commit/ab469151e4ee8a01cf2b7774043e0d8db2a89452))
+* **demos:** keep the published GIF when rendering fails ([#647](https://github.com/cubrid-lab/cubrid-mcp-server/issues/647)) ([80edc07](https://github.com/cubrid-lab/cubrid-mcp-server/commit/80edc07136ac4db6d317212decc2229ec2702c39)), closes [#596](https://github.com/cubrid-lab/cubrid-mcp-server/issues/596)
+* drop duplicate release-note bullets that share a reference ([#549](https://github.com/cubrid-lab/cubrid-mcp-server/issues/549)) ([8ffae2f](https://github.com/cubrid-lab/cubrid-mcp-server/commit/8ffae2fe1956f73611464e8d32d0f896e47f8abe))
+* honor nonzero exits in test result summaries ([#637](https://github.com/cubrid-lab/cubrid-mcp-server/issues/637)) ([b6faac5](https://github.com/cubrid-lab/cubrid-mcp-server/commit/b6faac55137bed8de83ae72400c8fe8e5536ffa5))
+* omit unusable coverage rates from test summaries ([#644](https://github.com/cubrid-lab/cubrid-mcp-server/issues/644)) ([d22d86e](https://github.com/cubrid-lab/cubrid-mcp-server/commit/d22d86e6abe9ff3520be988d61d71fab4665ce47))
+* reject DTD and entity declarations in JUnit result summaries ([#589](https://github.com/cubrid-lab/cubrid-mcp-server/issues/589)) ([8de6fb5](https://github.com/cubrid-lab/cubrid-mcp-server/commit/8de6fb590819f87a266d0cef0ddb17eb54a315d9))
+* return non-finite floats as strings so a query result stays valid JSON ([#642](https://github.com/cubrid-lab/cubrid-mcp-server/issues/642)) ([ee08423](https://github.com/cubrid-lab/cubrid-mcp-server/commit/ee084238b9c649d0fd123679d4b350e4161f2c0f)), closes [#597](https://github.com/cubrid-lab/cubrid-mcp-server/issues/597)
+* ship the license inventory and omit partial tests from the sdist ([#548](https://github.com/cubrid-lab/cubrid-mcp-server/issues/548)) ([da36be8](https://github.com/cubrid-lab/cubrid-mcp-server/commit/da36be884d5080d7b386e0041e56f3f2c648eb9b))
+
+
+### Performance
+
+* count a repeated table once per table_row_counts call ([#630](https://github.com/cubrid-lab/cubrid-mcp-server/issues/630)) ([c189ae7](https://github.com/cubrid-lab/cubrid-mcp-server/commit/c189ae7f6a663bafd21304eb17bd71d89313c6f4))
+* fetch only the needed rows plus one lookahead for a small max_rows ([#625](https://github.com/cubrid-lab/cubrid-mcp-server/issues/625)) ([1244c47](https://github.com/cubrid-lab/cubrid-mcp-server/commit/1244c478255f84d17f642389d7765b8b8af85848))
+* **server:** summarize oversized binary values before copying ([#638](https://github.com/cubrid-lab/cubrid-mcp-server/issues/638)) ([77fead7](https://github.com/cubrid-lab/cubrid-mcp-server/commit/77fead712d138146b6a13e7ac8bb0e6c6e497d2a))
+
+
+### Documentation
+
+* add a short tool-choice guide to the tools reference ([#649](https://github.com/cubrid-lab/cubrid-mcp-server/issues/649)) ([22541e6](https://github.com/cubrid-lab/cubrid-mcp-server/commit/22541e694b8c2b1d557682066b7711b410f62a7a))
+* add question form and help routes to the issue chooser ([#570](https://github.com/cubrid-lab/cubrid-mcp-server/issues/570)) ([e047ecb](https://github.com/cubrid-lab/cubrid-mcp-server/commit/e047ecb9de70e02a3b0881cf4ec16cb36e679741))
+* add Windows paths and commands to the client setup instructions ([#553](https://github.com/cubrid-lab/cubrid-mcp-server/issues/553)) ([a99cda6](https://github.com/cubrid-lab/cubrid-mcp-server/commit/a99cda67da71003a1721163892cdf20f3128cc62))
+* add Windows PowerShell setup to the contributor guide ([#648](https://github.com/cubrid-lab/cubrid-mcp-server/issues/648)) ([50e8f6d](https://github.com/cubrid-lab/cubrid-mcp-server/commit/50e8f6dba3fb88628f6619ed269963384a340cf0))
+* clarify cubrid-mcp-server local issue and PR evidence ([090e761](https://github.com/cubrid-lab/cubrid-mcp-server/commit/090e76189a0a93c52f71c586737dcf1839793b4f))
+* clarify issue handoff and work states ([95e347f](https://github.com/cubrid-lab/cubrid-mcp-server/commit/95e347f69ab305222094f2de09c385ccfe39660e))
+* clarify local issue and PR evidence ownership ([#528](https://github.com/cubrid-lab/cubrid-mcp-server/issues/528)) ([090e761](https://github.com/cubrid-lab/cubrid-mcp-server/commit/090e76189a0a93c52f71c586737dcf1839793b4f))
+* clarify the query result character budget excludes JSON escaping ([#653](https://github.com/cubrid-lab/cubrid-mcp-server/issues/653)) ([e4b5566](https://github.com/cubrid-lab/cubrid-mcp-server/commit/e4b55664f81ca5b218310db4804d797d9526eba5)), closes [#598](https://github.com/cubrid-lab/cubrid-mcp-server/issues/598)
+* clarify v0.5.0 upgrade and behavior history ([#626](https://github.com/cubrid-lab/cubrid-mcp-server/issues/626)) ([3dbd2d8](https://github.com/cubrid-lab/cubrid-mcp-server/commit/3dbd2d8dde2661607f0cc38c267edc147c4ee520))
+* curate concise v0.5.5 release notes with safety warnings ([#632](https://github.com/cubrid-lab/cubrid-mcp-server/issues/632)) ([1789ac4](https://github.com/cubrid-lab/cubrid-mcp-server/commit/1789ac469f967ec5b848f894226d441a72648d5b))
+* curate historical MCP notes for v0.5.1, v0.5.2 ([321a843](https://github.com/cubrid-lab/cubrid-mcp-server/commit/321a8431756ee94b077c0c0803f6566a2d932fb6))
+* curate historical MCP notes for v0.5.4, v0.5.6 ([c78a78d](https://github.com/cubrid-lab/cubrid-mcp-server/commit/c78a78d9c5dadf12172bdaf58c070093cbc5a528))
+* curate historical MCP notes for v0.6.0, v0.7.0, v0.8.0 ([5f66c89](https://github.com/cubrid-lab/cubrid-mcp-server/commit/5f66c89d5f633b31fdfc1819fb88526044f4615e))
+* curate MCP release notes for v0.5.1, v0.5.2 ([#634](https://github.com/cubrid-lab/cubrid-mcp-server/issues/634)) ([321a843](https://github.com/cubrid-lab/cubrid-mcp-server/commit/321a8431756ee94b077c0c0803f6566a2d932fb6))
+* curate MCP release notes for v0.5.4, v0.5.6 ([#635](https://github.com/cubrid-lab/cubrid-mcp-server/issues/635)) ([c78a78d](https://github.com/cubrid-lab/cubrid-mcp-server/commit/c78a78d9c5dadf12172bdaf58c070093cbc5a528))
+* curate MCP release notes for v0.6.0, v0.7.0, v0.8.0 ([#633](https://github.com/cubrid-lab/cubrid-mcp-server/issues/633)) ([5f66c89](https://github.com/cubrid-lab/cubrid-mcp-server/commit/5f66c89d5f633b31fdfc1819fb88526044f4615e))
+* define issue handoff and development states ([#556](https://github.com/cubrid-lab/cubrid-mcp-server/issues/556)) ([95e347f](https://github.com/cubrid-lab/cubrid-mcp-server/commit/95e347f69ab305222094f2de09c385ccfe39660e))
+* drop deprecated organization planning references ([a59b554](https://github.com/cubrid-lab/cubrid-mcp-server/commit/a59b554b0fc1fd7db345bdd8f3f928ca55a1f651))
+* list the Quick Start requirements in the README ([#551](https://github.com/cubrid-lab/cubrid-mcp-server/issues/551)) ([263ca22](https://github.com/cubrid-lab/cubrid-mcp-server/commit/263ca22bdc94908905d78b2207456c3e132e6bbb))
+* make Korean README translation drift advisory after finals ([#525](https://github.com/cubrid-lab/cubrid-mcp-server/issues/525)) ([094790b](https://github.com/cubrid-lab/cubrid-mcp-server/commit/094790be31f94fb00bb6722910630023bca9b4ad))
+* make MCP Server contributor rules self-contained ([#544](https://github.com/cubrid-lab/cubrid-mcp-server/issues/544)) ([6e6b2d2](https://github.com/cubrid-lab/cubrid-mcp-server/commit/6e6b2d28b61c7491a1bcaa2980683d73d010fc85))
+* make PyPI README links absolute ([4c40369](https://github.com/cubrid-lab/cubrid-mcp-server/commit/4c40369880d55fd4430e71927a9aa62d0d75fcbd))
+* make PyPI README links absolute ([#554](https://github.com/cubrid-lab/cubrid-mcp-server/issues/554)) ([4c40369](https://github.com/cubrid-lab/cubrid-mcp-server/commit/4c40369880d55fd4430e71927a9aa62d0d75fcbd))
+* make v0.5.5 release notes concise with verified credits ([1789ac4](https://github.com/cubrid-lab/cubrid-mcp-server/commit/1789ac469f967ec5b848f894226d441a72648d5b))
+* recognize 2026 open source award ([#650](https://github.com/cubrid-lab/cubrid-mcp-server/issues/650)) ([c1dd77b](https://github.com/cubrid-lab/cubrid-mcp-server/commit/c1dd77b24e57c6cffa92f30d622943e23b8b7435))
+* **release:** correct early MCP release histories and contributor credits ([#568](https://github.com/cubrid-lab/cubrid-mcp-server/issues/568)) ([0eb04b2](https://github.com/cubrid-lab/cubrid-mcp-server/commit/0eb04b258c4978f280da6234882134acb8e82089))
+* **release:** freeze release candidates only when their review starts ([#550](https://github.com/cubrid-lab/cubrid-mcp-server/issues/550)) ([4b4d580](https://github.com/cubrid-lab/cubrid-mcp-server/commit/4b4d5802c7cba2a95d5545277d062898a8291f0f))
+* **release:** snapshot all 14 public bodies for independent audit ([#569](https://github.com/cubrid-lab/cubrid-mcp-server/issues/569)) ([8b5fe1d](https://github.com/cubrid-lab/cubrid-mcp-server/commit/8b5fe1d2dac39490985513c8450f52d3f3a14457))
+* remove obsolete organization roadmap and board links ([#542](https://github.com/cubrid-lab/cubrid-mcp-server/issues/542)) ([a59b554](https://github.com/cubrid-lab/cubrid-mcp-server/commit/a59b554b0fc1fd7db345bdd8f3f928ca55a1f651))
+* restore missing comparison links in early MCP releases ([#532](https://github.com/cubrid-lab/cubrid-mcp-server/issues/532)) ([fbaa160](https://github.com/cubrid-lab/cubrid-mcp-server/commit/fbaa160573c67938ea8fc273c290b80037c6be21))
+* **review:** align approval and change-request outcomes ([0cc4a24](https://github.com/cubrid-lab/cubrid-mcp-server/commit/0cc4a2431eff5a0eb0432267c4aa2ae44e559221)), closes [#612](https://github.com/cubrid-lab/cubrid-mcp-server/issues/612)
+* say where Claude Desktop writes the server's error output ([#552](https://github.com/cubrid-lab/cubrid-mcp-server/issues/552)) ([59f196e](https://github.com/cubrid-lab/cubrid-mcp-server/commit/59f196ee7a5a37f6422f447511de899cdd2caa53))
+* separate the tools-reference DBA fixture from recommended MCP accounts ([#628](https://github.com/cubrid-lab/cubrid-mcp-server/issues/628)) ([2af9e07](https://github.com/cubrid-lab/cubrid-mcp-server/commit/2af9e0760d80586e7d103d23227c55ea14d2e881))
+* state the exact v0.3.0 execute_write limitation ([#646](https://github.com/cubrid-lab/cubrid-mcp-server/issues/646)) ([64bbdec](https://github.com/cubrid-lab/cubrid-mcp-server/commit/64bbdec60464c5ce081cbe98043364c0b5e4dc8b))
+* track issue work without project boards ([1a4f2e9](https://github.com/cubrid-lab/cubrid-mcp-server/commit/1a4f2e9b0ccb451ab1f049409668d8b0fe876e4f))
+* use issues and pull requests without project boards ([#557](https://github.com/cubrid-lab/cubrid-mcp-server/issues/557)) ([1a4f2e9](https://github.com/cubrid-lab/cubrid-mcp-server/commit/1a4f2e9b0ccb451ab1f049409668d8b0fe876e4f))
+* welcome community improvement ideas ([#595](https://github.com/cubrid-lab/cubrid-mcp-server/issues/595)) ([b23345f](https://github.com/cubrid-lab/cubrid-mcp-server/commit/b23345f50584a11cf92e03f7b3a190e32ced211b))
+
 ## [0.8.0](https://github.com/cubrid-lab/cubrid-mcp-server/compare/v0.7.0...v0.8.0) (2026-11-05)
 
 
