@@ -113,6 +113,36 @@ def _all_table_names(connection: str | None = None) -> list[str]:
     return [table.display for table in _user_tables(connection)]
 
 
+#: Longest table name echoed back whole in an error or result. CUBRID identifiers
+#: are far shorter, so only an oversized, unmatched input is ever replaced.
+_MAX_ECHOED_NAME = 128
+
+
+def _oversized_name(name: str) -> str:
+    """Placeholder for an oversized name that gives only its length, never any of its text."""
+    return f"<name of {len(name)} characters>"
+
+
+def _echo_name(name: str) -> str:
+    """``name`` as quoted in an error: whole when short, else a placeholder with its length.
+
+    An unknown table name comes from the client, so echoing it, or even a prefix of
+    it, could repeat text the client should not see back (for example a pasted
+    secret) and would let one request produce a response far larger than the input
+    needs to be told apart.
+    """
+    if len(name) <= _MAX_ECHOED_NAME:
+        return repr(name)
+    return _oversized_name(name)
+
+
+def _bounded_name(name: str) -> str:
+    """``name`` as reported in a ``table_row_counts`` entry: whole when short, else the :func:`_echo_name` placeholder."""
+    if len(name) <= _MAX_ECHOED_NAME:
+        return name
+    return _oversized_name(name)
+
+
 def _match_table(
     tables: list[_Table], table_name: str, connection: str | None = None
 ) -> _Table | None:
@@ -135,7 +165,7 @@ def _match_table(
         if len(own) == 1:
             return own[0]
         raise ValueError(
-            f"ambiguous table name {table_name!r}; qualify it with the owner: "
+            f"ambiguous table name {_echo_name(table_name)}; qualify it with the owner: "
             + ", ".join(t.display for t in candidates)
         )
     return candidates[0] if candidates else None
@@ -153,7 +183,7 @@ def _resolve_table(table_name: str, connection: str | None = None) -> _Table:
         raise ValueError("table name must not be empty")
     table = _match_table(_user_tables(connection), table_name, connection)
     if table is None:
-        raise ValueError(f"unknown table: {table_name!r}")
+        raise ValueError(f"unknown table: {_echo_name(table_name)}")
     return table
 
 
@@ -395,10 +425,12 @@ def table_row_counts(
         try:
             resolved = _match_table(known, name, connection)
         except ValueError as exc:
-            results.append({"table": name, "row_count": None, "error": str(exc)})
+            results.append({"table": _bounded_name(name), "row_count": None, "error": str(exc)})
             continue
         if resolved is None:
-            results.append({"table": name, "row_count": None, "error": "unknown table"})
+            results.append(
+                {"table": _bounded_name(name), "row_count": None, "error": "unknown table"}
+            )
             continue
         if resolved in counted:
             results.append(dict(counted[resolved]))

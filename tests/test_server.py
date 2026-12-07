@@ -440,6 +440,46 @@ def test_table_row_counts_rejects_unknown_table(fake_db: FakeDatabase) -> None:
     assert result["truncated"] is False
 
 
+def test_oversized_unknown_table_name_is_not_echoed_whole(fake_db: FakeDatabase) -> None:
+    # #604: a client-supplied name that matches nothing is echoed in the error,
+    # so an oversized one is replaced by its length alone: no part of its text,
+    # not even the start, is repeated.
+    oversized = "SECRET-HEAD" + "x" * 100_000 + "SECRET-TAIL"
+    fake_db.queue([("users",)])
+    with pytest.raises(ValueError, match="unknown table") as raised:
+        server.schema_definitions(oversized)
+    message = str(raised.value)
+    assert len(message) < 200
+    assert "SECRET" not in message
+    assert message == f"unknown table: <name of {len(oversized)} characters>"
+    assert len(fake_db.calls) == 1
+
+
+def test_oversized_unknown_table_name_in_row_counts_is_bounded(fake_db: FakeDatabase) -> None:
+    oversized = "SECRET-HEAD" + "y" * 100_000 + "SECRET-TAIL"
+    fake_db.queue([("users",)])
+    result = server.table_row_counts([oversized, "nope"])
+    assert result["tables"] == [
+        {
+            "table": f"<name of {len(oversized)} characters>",
+            "row_count": None,
+            "error": "unknown table",
+        },
+        {"table": "nope", "row_count": None, "error": "unknown table"},
+    ]
+    assert "SECRET" not in json.dumps(result)
+    # Only the catalog read ran: no COUNT(*) was built from either name.
+    assert len(fake_db.calls) == 1
+
+
+def test_unknown_table_name_at_the_echo_limit_stays_whole(fake_db: FakeDatabase) -> None:
+    longest = "n" * server._MAX_ECHOED_NAME
+    fake_db.queue([("users",)])
+    with pytest.raises(ValueError, match="unknown table") as raised:
+        server.describe_table(longest)
+    assert str(raised.value) == f"unknown table: {longest!r}"
+
+
 def test_table_row_counts_defaults_to_all(fake_db: FakeDatabase) -> None:
     fake_db.queue([("users",)])
     fake_db.queue([(3,)])
@@ -1448,6 +1488,16 @@ def test_unqualified_name_is_ambiguous_across_owners(owner_db: FakeDatabase) -> 
     with pytest.raises(ValueError, match=r"ambiguous table name 't'.*dba\.t, other\.t"):
         server.describe_table("t")
     assert len(owner_db.calls) == 1
+
+
+def test_oversized_ambiguous_table_name_error_is_bounded(owner_db: FakeDatabase) -> None:
+    # Padding does not change which tables match, but it must not inflate the error.
+    padded = " " * 100_000 + "t" + " " * 100_000
+    owner_db.queue(_TWO_OWNERS)
+    with pytest.raises(ValueError, match=r"ambiguous table name .*dba\.t, other\.t") as raised:
+        server.describe_table(padded)
+    assert len(str(raised.value)) < 200
+    assert f"<name of {len(padded)} characters>" in str(raised.value)
 
 
 def test_unqualified_name_prefers_the_configured_users_table(
