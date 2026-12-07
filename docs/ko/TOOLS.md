@@ -6,6 +6,20 @@
 
 `cubrid-mcp-server`는 MCP **도구**·**리소스**·**프롬프트**로 기능을 노출합니다. 모든 도구는 선택적 `connection` 인자를 받으며( [멀티커넥션](MULTI_CONNECTION.md) 참고), 생략하면 `default` 연결을 대상으로 합니다.
 
+## 처음에 어떤 도구를 쓸까
+
+서버를 처음 쓴다면 하려는 일에 맞는 행을 고른 뒤 아래에서 해당 도구 절을 읽으세요. 이 표의 도구는 모두 데이터베이스를 읽기만 합니다.
+
+| 하려는 일 | 시작할 도구 |
+|---|---|
+| 서버가 데이터베이스에 연결되는지 확인 | [`health_check`](#health_checkconnectionnone) |
+| 테이블 이름 찾기 | [`all_table_names`](#all_table_namesconnectionnone), 스키마가 크면 [`filter_table_names`](#filter_table_namessubstring-connectionnone) |
+| 한 테이블 살펴보기(컬럼, 기본 키, 인덱스) | [`describe_table`](#describe_tabletable_name-connectionnone) |
+| SQL로 값 읽기 | [`execute_query`](#execute_querysql-connectionnone)(읽기 전용 문장만) |
+| 쿼리가 어떻게 실행되는지 보기 | [`explain_query`](#explain_querysql-connectionnone)(계획을 얻기 위해 `SELECT`/`WITH` 문을 실제로 실행한 뒤 최선을 다해 롤백) |
+
+기본값은 읽기 전용입니다. 데이터를 바꾸는 도구는 [`execute_write`](#execute_writesql-connectionnone) 하나뿐이며, 쓰기 모드를 켜지 않으면(`CUBRID_MCP_WRITE=1` 또는 어느 연결에든 `CUBRID_<NAME>_MCP_WRITE=1`) 이 도구는 존재하지 않습니다. [보안 모델](SECURITY_MODEL.md)을 참고하세요.
+
 ## 도구
 
 각 도구 아래의 예시는 실제 응답입니다. `cubrid/cubrid:11.4` Docker 이미지를 대상으로 `CUBRID_MCP_WRITE=1`, `CUBRID_MCP_MAX_ROWS=3`과 다음 데모 스키마를 설정한 뒤 MCP stdio(FastMCP 클라이언트)로 도구를 호출해 수집했습니다.
