@@ -6,7 +6,7 @@
 
 ## Which tool to use first
 
-New to the server? Pick the row that matches what you want to do, then read that tool's section below. Every tool in this table only reads from the database.
+New to the server? Pick the row that matches what you want to do, then read that tool's section below. The tools in this table are intended for reads; a read-only database account is what enforces that, because the server's SQL keyword check is a guardrail, not a security boundary (see the [Security Model](SECURITY_MODEL.md)).
 
 | You want to… | Start with |
 |---|---|
