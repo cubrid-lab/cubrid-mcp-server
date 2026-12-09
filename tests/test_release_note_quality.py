@@ -106,3 +106,13 @@ def test_accepts_inline_first_contribution_marker() -> None:
     assert MODULE.violations(
         GOOD.replace("by @maintainer.", "by @maintainer (first contribution 🎉).", 1)
     ) == []
+
+
+def test_accepts_contributors_in_intro() -> None:
+    body = GOOD.replace("This patch fixes", "Contributors can now diagnose")
+    assert MODULE.violations(body) == []
+
+
+def test_rejects_detached_contributor_heading() -> None:
+    bad = GOOD + "\n### Contributors\n\n- @someone\n"
+    assert any("detached contributor" in e for e in MODULE.violations(bad))
