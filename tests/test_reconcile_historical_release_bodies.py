@@ -70,10 +70,10 @@ def args(tmp_path, **changes):
     return argparse.Namespace(**options)
 
 
-def test_inventory_matches_the_fourteen_public_tags() -> None:
-    assert len(MODULE.HISTORICAL_TAGS) == len(set(MODULE.HISTORICAL_TAGS)) == 14
+def test_inventory_matches_the_fifteen_public_tags() -> None:
+    assert len(MODULE.HISTORICAL_TAGS) == len(set(MODULE.HISTORICAL_TAGS)) == 15
     assert MODULE.HISTORICAL_TAGS[0] == "v0.1.0"
-    assert MODULE.HISTORICAL_TAGS[-1] == "v0.8.0"
+    assert MODULE.HISTORICAL_TAGS[-2:] == ("v0.8.0", "v0.8.1")
 
 
 @pytest.mark.parametrize("tag", ["v0.2.0", "v0.5.3", "v9.9.9"])
