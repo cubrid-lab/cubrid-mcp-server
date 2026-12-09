@@ -126,63 +126,76 @@ Contributors now get one verification result covering static checks, offline tes
 
 ## [0.5.6] - 2026-10-25
 
-Startup errors now identify the exact Boolean setting to correct, including the connection name in multi-database configurations.
+Invalid Boolean startup settings now identify the exact variable to correct, including named connections.
 
 ### Fixed
 
-- Invalid values for `CUBRID_MCP_READONLY`, `CUBRID_MCP_WRITE`, `CUBRID_MCP_AUDIT_LOG` and their named equivalents report the variable and accepted values. The accepted true and false aliases are unchanged. (#443)
+- Name invalid READONLY, WRITE and AUDIT_LOG settings and accepted values; true/false aliases are unchanged [#443](https://github.com/cubrid-lab/cubrid-mcp-server/pull/443) by @VeldanDev (first contribution 🎉).
 
 ### Documentation
 
-- Contributor guidance clarifies how to review changes to SQL safety, write mode, auditing and protocol behavior. (#442)
-
-**Contributors:** @yeongseon, @VeldanDev.
-
-**First merged contributions:** @VeldanDev (#443).
+- Clarify review of SQL safety, write mode, audit and MCP protocol changes [#442](https://github.com/cubrid-lab/cubrid-mcp-server/pull/442) by @yeongseon.
 
 ## [0.5.5] - 2026-10-25
 
-This maintenance release strengthens audit/connection error reporting and prevents common credential strings from leaking into integration-test reports. MCP tool outputs remain unchanged.
+Improve audit and connection error handling and reduce credential leakage in test reports; MCP outputs are unchanged.
 
 ### Fixed
 
-- **audit:** Raise `RuntimeError` when required audit loggers are missing, even under `python -O` (which removes assertions); normal audit behavior is unchanged ([#438](https://github.com/cubrid-lab/cubrid-mcp-server/pull/438), refs [#429](https://github.com/cubrid-lab/cubrid-mcp-server/issues/429)) by @yeongseon.
-
-- **connection:** Log secondary close failures at WARNING with the connection name and exception type only, without driver error text that could expose connection details. Preserve the original first close error ([#439](https://github.com/cubrid-lab/cubrid-mcp-server/pull/439), refs [#431](https://github.com/cubrid-lab/cubrid-mcp-server/issues/431)) by @yeongseon.
+- Raise RuntimeError for missing audit loggers even with Python optimization enabled [#438](https://github.com/cubrid-lab/cubrid-mcp-server/pull/438) by @yeongseon.
+- Log secondary connection close failures without driver error text, retaining the original error [#439](https://github.com/cubrid-lab/cubrid-mcp-server/pull/439) by @yeongseon.
 
 ### Security
 
-- **test reports:** Redact URL passwords and common `password`/`token`/`secret` assignments or command options before storing `environment.json`. Masking is best-effort: forms such as `-p secret` are **not** detected; pass secrets through environment variables or CI secrets instead. Test commands, exit codes and report schema are unchanged ([#433](https://github.com/cubrid-lab/cubrid-mcp-server/pull/433), refs [#426](https://github.com/cubrid-lab/cubrid-mcp-server/issues/426)) by @yeongseon.
+- Redact common URL passwords and password/token/secret options in test environment reports. Masking is best effort and does not cover forms such as `-p secret`; use environment or CI secrets [#433](https://github.com/cubrid-lab/cubrid-mcp-server/pull/433) by @yeongseon.
 
 ### Documentation
 
-- **schema tools:** Document table-resolution and index/schema helpers without changing their APIs or outputs ([#440](https://github.com/cubrid-lab/cubrid-mcp-server/pull/440), refs [#432](https://github.com/cubrid-lab/cubrid-mcp-server/issues/432)) by @yeongseon.
+- Document table-resolution and schema helper functions without API changes [#440](https://github.com/cubrid-lab/cubrid-mcp-server/pull/440) by @yeongseon.
 
 ### CI
 
-- **release recovery:** Remove the obsolete `last-release-sha` override now that v0.5.4 is published; subsequent release candidates resume tag-based discovery ([#427](https://github.com/cubrid-lab/cubrid-mcp-server/pull/427), refs [#388](https://github.com/cubrid-lab/cubrid-mcp-server/issues/388)) by @yeongseon.
+- Remove the obsolete last-release-sha override after v0.5.4 [#427](https://github.com/cubrid-lab/cubrid-mcp-server/pull/427) by @yeongseon.
 
 ### Tests
 
-- **quality gates:** Add regression tests for license metadata fallbacks and README translation-sync rules ([#423](https://github.com/cubrid-lab/cubrid-mcp-server/pull/423), [#422](https://github.com/cubrid-lab/cubrid-mcp-server/pull/422)) by @WilliamK112.
+- Cover license metadata fallback and README translation synchronization [#423](https://github.com/cubrid-lab/cubrid-mcp-server/pull/423), [#422](https://github.com/cubrid-lab/cubrid-mcp-server/pull/422) by @WilliamK112.
 
 ## [0.5.4] - 2026-10-24
 
-Contributors can run reproducible CUBRID integration tests and inspect per-run results. Upgrade directly from 0.5.2. The 0.5.3 candidate failed cookbook verification and was never published. (#388, #424)
+Make integration tests reproducible and record per-run results. Upgrade directly from v0.5.2; v0.5.3 failed cookbook verification and was never published.
 
 ### Upgrade notes
 
-- Install contributor tools with `make install` or `python -m pip install -e . --group dev` (pip 25.1+). The old `.[dev]` extra is gone. Runtime dependencies are unchanged. (#400)
-- `make integration` requires Docker and Compose v2, starts its own CUBRID 11.4 `demodb` by default, ignores external database credentials and removes the run-owned service. Choose a free `CUBRID_TEST_PORT` (default 33000); `INTEGRATION_PORT` takes precedence. Use `make integration-local` for an existing database. (#380, #408)
+- Use `make install` or `python -m pip install -e . --group dev` (pip 25.1+); the old dev extra is removed [#400](https://github.com/cubrid-lab/cubrid-mcp-server/pull/400) by @yeongseon.
+- `make integration` requires Docker and Compose v2, starts a run-owned CUBRID 11.4 demodb, ignores external credentials and cleans up. Set CUBRID_TEST_PORT (default 33000; INTEGRATION_PORT takes precedence), or use integration-local [#380](https://github.com/cubrid-lab/cubrid-mcp-server/pull/380), [#401](https://github.com/cubrid-lab/cubrid-mcp-server/pull/401), [#408](https://github.com/cubrid-lab/cubrid-mcp-server/pull/408) by @yeongseon.
 
 ### Changed
 
-- `make check` now includes formatting, lint covers the whole repository, and offline tests enforce 95% coverage. `make test` and `make integration` write reports under `test-results/`. (#380, #409)
-- Live verification fails when no test passes, checks default read-only rejection, and still attempts cleanup when saving diagnostics fails. (#407, #416)
+- Make checks include formatting and repository-wide lint; offline tests require 95% coverage and test/integration runs write reports [#380](https://github.com/cubrid-lab/cubrid-mcp-server/pull/380), [#409](https://github.com/cubrid-lab/cubrid-mcp-server/pull/409) by @yeongseon.
 
-**Contributors:** @yeongseon, @Enard52, @AuraFamerCode, @tyza66, @rahul05ranjan, @bh-official, @WilliamK112.
+### Fixed
 
-**First merged contributions:** @AuraFamerCode (#386), @tyza66 (#387), @rahul05ranjan (#389), @bh-official (#406), @WilliamK112 (#415).
+- Attempt cleanup even when collecting service logs fails [#416](https://github.com/cubrid-lab/cubrid-mcp-server/pull/416) by @yeongseon.
+
+### Documentation
+
+- Correct Korean redaction terminology [#389](https://github.com/cubrid-lab/cubrid-mcp-server/pull/389) by @rahul05ranjan (first contribution 🎉).
+- Clarify repository-local issue and review policies [#383](https://github.com/cubrid-lab/cubrid-mcp-server/pull/383), [#396](https://github.com/cubrid-lab/cubrid-mcp-server/pull/396) by @yeongseon.
+
+### CI
+
+- Select live tests for integration-runner changes, upload test reports and verify against the current cookbook after the abandoned candidate [#382](https://github.com/cubrid-lab/cubrid-mcp-server/pull/382), [#412](https://github.com/cubrid-lab/cubrid-mcp-server/pull/412), [#424](https://github.com/cubrid-lab/cubrid-mcp-server/pull/424) by @yeongseon.
+
+### Tests
+
+- Cover empty serial catalogs and case/whitespace-insensitive names [#376](https://github.com/cubrid-lab/cubrid-mcp-server/pull/376), [#377](https://github.com/cubrid-lab/cubrid-mcp-server/pull/377) by @Enard52.
+- Cover doctor diagnostics for old Python and missing dependencies [#386](https://github.com/cubrid-lab/cubrid-mcp-server/pull/386) by @AuraFamerCode (first contribution 🎉).
+- Cover release extraction for unprefixed tags and undated sections [#387](https://github.com/cubrid-lab/cubrid-mcp-server/pull/387) by @tyza66 (first contribution 🎉).
+- Cover invalid CLI use and nonstable tags [#392](https://github.com/cubrid-lab/cubrid-mcp-server/pull/392) by @rahul05ranjan.
+- Cover version-level changelog structure [#406](https://github.com/cubrid-lab/cubrid-mcp-server/pull/406) by @bh-official (first contribution 🎉).
+- Expand live integration and reporting tests [#415](https://github.com/cubrid-lab/cubrid-mcp-server/pull/415), [#414](https://github.com/cubrid-lab/cubrid-mcp-server/pull/414) by @WilliamK112 (first contribution 🎉).
+- Fail live verification when no tests pass and check default read-only rejection [#407](https://github.com/cubrid-lab/cubrid-mcp-server/pull/407) by @yeongseon.
 
 ## [0.5.2] - 2026-10-20
 
