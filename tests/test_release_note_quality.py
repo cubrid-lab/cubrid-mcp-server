@@ -84,5 +84,25 @@ def test_rejects_long_total_even_with_short_entries() -> None:
 
 
 def test_long_link_destinations_do_not_consume_prose_budget() -> None:
-    body = GOOD.replace("pull/10", "pull/" + "1" * 500)
+    body = GOOD.replace("([#10]", "([#10](https://example.com/" + "x" * 500 + ") [#10]", 1)
     assert MODULE.violations(body) == []
+
+
+def test_rejects_detached_contributor_list() -> None:
+    bad = GOOD + "\n**First merged contributions:** @someone (#10).\n"
+    assert any("detached contributor" in e for e in MODULE.violations(bad))
+
+
+def test_rejects_unlinked_pr_and_missing_byline() -> None:
+    bad = GOOD.replace(
+        "[#10](https://github.com/cubrid-lab/cubrid-mcp-server/pull/10)", "#10"
+    ).replace(" by @maintainer", "")
+    errors = MODULE.violations(bad)
+    assert any("linked local PR" in e for e in errors)
+    assert any("inline contributor byline" in e for e in errors)
+
+
+def test_accepts_inline_first_contribution_marker() -> None:
+    assert MODULE.violations(
+        GOOD.replace("by @maintainer.", "by @maintainer (first contribution 🎉).", 1)
+    ) == []
