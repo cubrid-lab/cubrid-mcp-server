@@ -125,6 +125,12 @@ These rules add to the release procedure above; the procedures and gates in
   implementation detail and test matrices in linked PRs. Preserve relevant security,
   upgrade and compatibility caveats, PR references, verified contributor bylines and
   first-contribution markers. Never drop a credit to meet a length budget.
+- Every change entry links its local merged PR(s) and credits verified authors inline
+  using `by @handle` or `by Dependabot` for bot-only changes. Mark the verified first
+  merged contribution on its own entry with `(first contribution 🎉)`. Do not use
+  detached contributor lists or bare PR numbers in place of clickable evidence links.
+  Upgrade notes may be explanatory without a separate byline; verify actual first
+  contributions and complete coverage of relevant changes against the tag range.
 - The candidate editorial gate limits the introduction to 300, each complete entry
   (including continuation lines) to 350, and the body to 6,000 visible characters,
   excluding Markdown link destinations. Curate the candidate before merging; do not
