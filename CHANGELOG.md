@@ -92,37 +92,45 @@ Use `cubrid-mcp-server --help` or `--version` without configuring a database. Bo
 
 ## [0.7.0] - 2026-10-27
 
-Deployments can now tune the broker connection timeout and two response limits globally or per named connection.
+Configure broker connection timeouts and response limits globally or per named connection.
 
 ### Added
 
-- Set `CUBRID_MCP_CONNECT_TIMEOUT` to a positive finite number of seconds (default 10), `CUBRID_MCP_MAX_ROW_COUNT_TABLES` to a positive integer (default 50), or `CUBRID_MCP_MAX_INLINE_BINARY_BYTES` to a nonnegative integer (default 256). Zero summarizes every nonempty binary value. Named connections use `CUBRID_<NAME>_MCP_*`; invalid values fail at startup. (#454)
+- Configure CUBRID_MCP_CONNECT_TIMEOUT (positive finite seconds, default 10), CUBRID_MCP_MAX_ROW_COUNT_TABLES (positive integer, default 50), and CUBRID_MCP_MAX_INLINE_BINARY_BYTES (nonnegative, default 256; zero summarizes nonempty values). Named equivalents use CUBRID_<NAME>_MCP_*; invalid values fail at startup [#454](https://github.com/cubrid-lab/cubrid-mcp-server/pull/454) by @yeongseon.
+
+### Documentation
+
+- Update README brand marks [#457](https://github.com/cubrid-lab/cubrid-mcp-server/pull/457), [#470](https://github.com/cubrid-lab/cubrid-mcp-server/pull/470), [#473](https://github.com/cubrid-lab/cubrid-mcp-server/pull/473) by @yeongseon.
+
+### CI
+
+- Reduce routine live checks to CUBRID 11.4 while keeping full weekly and release matrices [#453](https://github.com/cubrid-lab/cubrid-mcp-server/pull/453) by @yeongseon.
+- Update development and CI dependencies [#461](https://github.com/cubrid-lab/cubrid-mcp-server/pull/461), [#462](https://github.com/cubrid-lab/cubrid-mcp-server/pull/462), [#463](https://github.com/cubrid-lab/cubrid-mcp-server/pull/463) by Dependabot.
 
 ### Tests
 
-- Live tests check that a default read-only server refuses writes. The full weekly and release compatibility matrices remain in place, with routine main-branch integration on CUBRID 11.4. (#452, #453, #459)
-
-**Contributors:** @yeongseon, @laozhej.
-
-**First merged contributions:** @laozhej (#459).
+- Verify default read-only servers refuse writes in live tests [#452](https://github.com/cubrid-lab/cubrid-mcp-server/pull/452) by @yeongseon.
+- Cover owner-aware catalog helper conditions [#459](https://github.com/cubrid-lab/cubrid-mcp-server/pull/459) by @laozhej (first contribution 🎉).
 
 ## [0.6.0] - 2026-10-25
 
-Contributors now get one verification result covering static checks, offline tests and a live CUBRID run.
+Contributors can run static checks, offline tests and live CUBRID verification in one command.
 
 ### Upgrade notes
 
-- `make verify` requires Docker. It runs `make check`, `make test` and then `make integration`, including with parallel make. An unavailable database or a fully skipped live suite fails verification. For the former offline workflow, run `make check test`. (#447)
+- `make verify` now requires Docker and runs check, test and integration in order, even with parallel make. An unavailable database or fully skipped live suite fails; use `make check test` for offline-only checks [#447](https://github.com/cubrid-lab/cubrid-mcp-server/pull/447) by @yeongseon.
 
 ### Added
 
-- `test-results/verify/` records an aggregate summary and per-phase evidence, including failures and phases that did not run. (#450)
+- Write aggregate and per-phase results under `test-results/verify/`, including failures and phases not run [#450](https://github.com/cubrid-lab/cubrid-mcp-server/pull/450) by @yeongseon.
+
+### Documentation
+
+- Mark new issues pending reviewed classification [#419](https://github.com/cubrid-lab/cubrid-mcp-server/pull/419) by @yeongseon.
 
 ### Tests
 
-- Named-connection validation tests check that an error identifies the prefixed variable. (#446)
-
-**Contributors:** @yeongseon, @VeldanDev.
+- Verify named-connection validation identifies the prefixed setting [#446](https://github.com/cubrid-lab/cubrid-mcp-server/pull/446) by @VeldanDev.
 
 ## [0.5.6] - 2026-10-25
 
