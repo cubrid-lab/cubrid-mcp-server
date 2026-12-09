@@ -24,6 +24,15 @@ MAX_INTRO_CHARS = 300
 MAX_ENTRY_CHARS = 350
 MAX_BODY_CHARS = 6000
 LINK = re.compile(r"\[([^\]\n]+)\]\([^\s)]+\)")
+PR_LINK = re.compile(
+    r"\[#(\d+)\]\(https://github\.com/cubrid-lab/cubrid-mcp-server/pull/\1\)"
+)
+BYLINE = re.compile(r"\bby (?:@[A-Za-z0-9-]+|Dependabot\b)")
+DETACHED_CREDITS = re.compile(
+    r"^\s*(?:\*\*|#{1,6}\s+)?(?:Contributors|First merged contributions|New contributors)"
+    r"(?:\*\*)?\s*[:*]*\s*(?:\*\*)?",
+    re.IGNORECASE | re.MULTILINE,
+)
 
 
 def visible_length(value: str) -> int:
@@ -54,6 +63,8 @@ def violations(body: str) -> list[str]:
         errors.append(f"introductory summary exceeds {MAX_INTRO_CHARS} visible characters")
     if visible_length(body) > MAX_BODY_CHARS:
         errors.append(f"release body exceeds {MAX_BODY_CHARS} visible characters")
+    if DETACHED_CREDITS.search(body):
+        errors.append("use inline contributor bylines instead of detached contributor lists")
     seen: set[str] = set()
     count = 0
     for index, match in enumerate(headings):
@@ -71,6 +82,11 @@ def violations(body: str) -> list[str]:
             count += 1
             if visible_length(line) > MAX_ENTRY_CHARS:
                 errors.append(f"entry in {title} exceeds {MAX_ENTRY_CHARS} visible characters")
+            if title != "Upgrade notes":
+                if not PR_LINK.search(line):
+                    errors.append(f"entry in {title} needs a linked local PR")
+                if not BYLINE.search(line):
+                    errors.append(f"entry in {title} needs an inline contributor byline")
             if RAW.match(line):
                 errors.append(
                     f"uncurated generated bullet in {title}; summarize outcome and cite evidence"
