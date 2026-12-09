@@ -14,6 +14,7 @@ from fastmcp import Client
 from cubrid_mcp_server import __version__ as installed_version
 from cubrid_mcp_server import server
 from cubrid_mcp_server.config import ConnectionRegistry, _parse_bool
+from cubrid_mcp_server.database import CONNECT_FAILURE_MESSAGE
 
 ROOT = Path(__file__).resolve().parent.parent
 CONFIG_SRC = (ROOT / "cubrid_mcp_server" / "config.py").read_text(encoding="utf-8")
@@ -71,6 +72,31 @@ def test_troubleshooting_names_claude_desktop_log_files() -> None:
     for page, heading in failure_sections.items():
         section = _section(_read(*page.split("/")), heading)
         assert "](TROUBLESHOOTING.md#no-logs-anywhere)" in section, page
+
+
+def test_docs_quote_the_current_connection_failure_message() -> None:
+    """Docs quote the connection-failure text clients see, and its link reaches Troubleshooting (#488).
+
+    Troubleshooting is keyed by the literal messages (#511), so every page that
+    quotes this one must follow a change to it. The message ends with a link to
+    the Troubleshooting page, which must be that page's address on the site.
+    """
+    for page in (
+        "docs/TROUBLESHOOTING.md",
+        "docs/ko/TROUBLESHOOTING.md",
+        "docs/quickstart.md",
+        "docs/ko/quickstart.md",
+        "docs/SECURITY_MODEL.md",
+        "docs/ko/SECURITY_MODEL.md",
+    ):
+        assert CONNECT_FAILURE_MESSAGE in _read(*page.split("/")), page
+    mkdocs = _read("mkdocs.yml")
+    site_url = re.search(r"^site_url: (\S+)$", mkdocs, re.MULTILINE)
+    assert site_url is not None
+    assert CONNECT_FAILURE_MESSAGE.endswith(f"see {site_url.group(1)}TROUBLESHOOTING/)")
+    assert "Troubleshooting: TROUBLESHOOTING.md" in mkdocs
+    # MkDocs serves TROUBLESHOOTING.md at TROUBLESHOOTING/ unless directory URLs are off.
+    assert not re.search(r"^use_directory_urls:\s*false\b", mkdocs, re.MULTILINE)
 
 
 WINDOWS_CLAUDE_CONFIG = "`%APPDATA%\\Claude\\claude_desktop_config.json`"
