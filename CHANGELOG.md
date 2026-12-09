@@ -311,7 +311,7 @@ Add MCP schema resources, prompts, named read connections, opt-in audit logging 
 
 ### Upgrade notes
 
-- In v0.3.0, `execute_write` has no `connection` argument: it always targets `default`, and only the default write flag controls registration and permission. Named write/audit settings are parsed but not applied, and writes are not audited. Upgrade to v0.3.1 for named write isolation [#133](https://github.com/cubrid-lab/cubrid-mcp-server/pull/133) by @yeongseon.
+- In v0.3.0, `execute_write` has no `connection` argument: it always targets `default`, and only the default write flag controls registration and permission. Named write/audit settings are parsed but not applied, and writes are not audited. Upgrade to v0.3.1 for named write isolation ([fix #138](https://github.com/cubrid-lab/cubrid-mcp-server/pull/138)) [#133](https://github.com/cubrid-lab/cubrid-mcp-server/pull/133) by @yeongseon.
 - Change the project license from Apache-2.0 to MIT [#80](https://github.com/cubrid-lab/cubrid-mcp-server/pull/80) by @yeongseon.
 
 ### Added
@@ -325,7 +325,7 @@ Add MCP schema resources, prompts, named read connections, opt-in audit logging 
 
 ### Fixed
 
-- Enforce socket read timeouts, sanitize client errors and remove duplicate startup blocks [#108](https://github.com/cubrid-lab/cubrid-mcp-server/pull/108), [#114](https://github.com/cubrid-lab/cubrid-mcp-server/pull/114) by @yeongseon.
+- Enforce socket read timeouts and sanitize client errors [#108](https://github.com/cubrid-lab/cubrid-mcp-server/pull/108), [#114](https://github.com/cubrid-lab/cubrid-mcp-server/pull/114) by @yeongseon.
 - Fix duplicate server startup blocks that broke CI [#89](https://github.com/cubrid-lab/cubrid-mcp-server/pull/89) by @paikend.
 
 ### Security
@@ -372,8 +372,8 @@ This release strengthens read-only SQL checks, bounds query results, improves co
 
 ### Security
 
-- Reject multi-statement plans, write CTEs and `SELECT ... FOR UPDATE`; keep `explain_query` read-only regardless of the whitelist setting [#29](https://github.com/cubrid-lab/cubrid-mcp-server/pull/29) by @paikend.
-- Strengthen SQL token validation and document least-privilege GRANT syntax [#61](https://github.com/cubrid-lab/cubrid-mcp-server/pull/61) by @yeongseon.
+- Reject multi-statement input in `explain_query` [#29](https://github.com/cubrid-lab/cubrid-mcp-server/pull/29) by @paikend.
+- Reject write CTEs and `SELECT ... FOR UPDATE`, keep `explain_query` read-only regardless of the whitelist setting, and document least-privilege GRANT syntax [#61](https://github.com/cubrid-lab/cubrid-mcp-server/pull/61) by @yeongseon.
 
 ### Tests
 
