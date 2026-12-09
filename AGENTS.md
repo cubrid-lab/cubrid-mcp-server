@@ -120,6 +120,15 @@ These rules add to the release procedure above; the procedures and gates in
   after 0.4.0.
 - Use `Documentation`, not `Docs`. Put release automation and tooling entries under
   `CI` or `Changed`.
+- Keep release notes user-facing: a one- or two-sentence introduction, concise
+  outcome-first bullets, and grouped internal maintenance where appropriate. Keep
+  implementation detail and test matrices in linked PRs. Preserve relevant security,
+  upgrade and compatibility caveats, PR references, verified contributor bylines and
+  first-contribution markers. Never drop a credit to meet a length budget.
+- The candidate editorial gate limits the introduction to 300, each complete entry
+  (including continuation lines) to 350, and the body to 6,000 visible characters,
+  excluding Markdown link destinations. Curate the candidate before merging; do not
+  truncate automatically or bypass the release check.
 - Never bulk-rewrite historical notes or regenerate them from current `main`. A
   selective fix needs a dry-run diff and maintainer approval. Never invent PR or commit
   references. Note formatting never changes tags, dates, artifacts or publish state.
