@@ -20,6 +20,15 @@ PLACEHOLDER = re.compile(r"\b(?:TODO|TBD|PLACEHOLDER)\b", re.I)
 # 0.8.0 and older were published before this editorial gate. Their read-only
 # audit and any body-only corrections are handled separately.
 CUTOFF = (0, 8, 0)
+MAX_INTRO_CHARS = 300
+MAX_ENTRY_CHARS = 350
+MAX_BODY_CHARS = 6000
+LINK = re.compile(r"\[([^\]\n]+)\]\([^\s)]+\)")
+
+
+def visible_length(value: str) -> int:
+    """Count text rather than the destinations of Markdown evidence links."""
+    return len(" ".join(LINK.sub(r"\1", value).split()))
 
 
 def release_section(changelog: str, version: str) -> str:
@@ -41,19 +50,27 @@ def violations(body: str) -> list[str]:
     intro = " ".join(body[: headings[0].start()].split())
     if not intro:
         errors.append("missing introductory user-impact summary")
-    elif len(intro) > 900:
-        errors.append("introductory summary exceeds 900 visible characters")
+    elif visible_length(intro) > MAX_INTRO_CHARS:
+        errors.append(f"introductory summary exceeds {MAX_INTRO_CHARS} visible characters")
+    if visible_length(body) > MAX_BODY_CHARS:
+        errors.append(f"release body exceeds {MAX_BODY_CHARS} visible characters")
     seen: set[str] = set()
     count = 0
     for index, match in enumerate(headings):
         end = headings[index + 1].start() if index + 1 < len(headings) else len(body)
         title = match.group(1)
         chunk = body[match.end() : end]
-        entries = [line.strip() for line in chunk.splitlines() if BULLET.match(line)]
+        starts = list(BULLET.finditer(chunk))
+        entries = [
+            chunk[start.start() : starts[i + 1].start() if i + 1 < len(starts) else len(chunk)].strip()
+            for i, start in enumerate(starts)
+        ]
         if not entries:
             errors.append(f"empty section {title}")
         for line in entries:
             count += 1
+            if visible_length(line) > MAX_ENTRY_CHARS:
+                errors.append(f"entry in {title} exceeds {MAX_ENTRY_CHARS} visible characters")
             if RAW.match(line):
                 errors.append(
                     f"uncurated generated bullet in {title}; summarize outcome and cite evidence"
