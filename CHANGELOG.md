@@ -268,113 +268,116 @@ This release changes the `table_row_counts` response, keeps `execute_query` read
 
 ## [0.4.0] - 2026-09-09
 
-This release improves PyPI installation, documentation and release verification, and fixes `list_serials` on CUBRID 11.4. It does not introduce a new default write path.
+Improve package installation, documentation and release verification, and fix serial discovery on CUBRID 11.4.
 
 ### Added
 
-- **Install and discover the server** — `uvx cubrid-mcp-server` and `pipx run cubrid-mcp-server` use the PyPI distribution; package metadata and README now expose the documentation and changelog, MCP Registry verification marker and Glama indexing information ([PR #145](https://github.com/cubrid-lab/cubrid-mcp-server/pull/145)) by @yeongseon.
-
-- **Published documentation** — The MkDocs site includes quickstart, tools, read-only/write permissions, named connections and troubleshooting; the README also has a Korean translation ([PR #145](https://github.com/cubrid-lab/cubrid-mcp-server/pull/145)) by @yeongseon.
+- Publish PyPI entry points (`uvx` and `pipx`), MCP Registry/Glama metadata and a documentation site with Korean README [#145](https://github.com/cubrid-lab/cubrid-mcp-server/pull/145) by @yeongseon.
 
 ### Changed
 
-- **Beta and dependency visibility** — The project status classifier is raised from Pre-Alpha to Beta and FastMCP latest is added to the upstream canary. The supported FastMCP package range remains `>=3.0,<4`; canary success is not a compatibility promise ([PR #145](https://github.com/cubrid-lab/cubrid-mcp-server/pull/145)) by @yeongseon.
+- Raise the project classifier to Beta and test latest FastMCP in the canary; supported FastMCP remains `>=3.0,<4` [#145](https://github.com/cubrid-lab/cubrid-mcp-server/pull/145) by @yeongseon.
 
 ### Fixed
 
-- **CUBRID 11.4 serial metadata** — `list_serials` now adapts to the `db_serial.attr_name` column in CUBRID 11.4 (called `att_name` in older catalog versions), preserving the tool's response fields across tested versions ([PR #145](https://github.com/cubrid-lab/cubrid-mcp-server/pull/145)) by @yeongseon.
+- Adapt `list_serials` to CUBRID 11.4's `attr_name` column without changing response fields [#145](https://github.com/cubrid-lab/cubrid-mcp-server/pull/145) by @yeongseon.
 
 ### Documentation
 
-- **Licenses and authorship** — Added `THIRD_PARTY_LICENSES.md` and `NOTICE`, documented the CUBRID server's own license relationship separately from this client, and recorded the verified primary copyright holders ([PR #151](https://github.com/cubrid-lab/cubrid-mcp-server/pull/151), [PR #152](https://github.com/cubrid-lab/cubrid-mcp-server/pull/152)) by @yeongseon.
+- Add license inventory and NOTICE, clarify the CUBRID server license relationship and record verified copyright holders [#151](https://github.com/cubrid-lab/cubrid-mcp-server/pull/151), [#152](https://github.com/cubrid-lab/cubrid-mcp-server/pull/152) by @yeongseon.
 
 ### CI
 
-- **Broader real-database coverage** — Live integration checks now cover CUBRID 11.2 and 11.4; coverage results are also published to Codecov ([PR #148](https://github.com/cubrid-lab/cubrid-mcp-server/pull/148)) by @yeongseon; ([PR #147](https://github.com/cubrid-lab/cubrid-mcp-server/pull/147)) by @paikend.
-
-**Contributors:** @yeongseon and @paikend.
+- Create GitHub Releases from CHANGELOG and expand real CUBRID integration to 11.2 and 11.4 [#141](https://github.com/cubrid-lab/cubrid-mcp-server/pull/141), [#148](https://github.com/cubrid-lab/cubrid-mcp-server/pull/148) by @yeongseon.
+- Publish coverage to Codecov [#147](https://github.com/cubrid-lab/cubrid-mcp-server/pull/147) by @paikend.
+- Update Ruff [#142](https://github.com/cubrid-lab/cubrid-mcp-server/pull/142) by Dependabot.
 
 ## [0.3.1] - 2026-09-02
 
-This patch fixes the targeting and permission checks of `execute_write` for named database connections and makes connection-specific audit and write settings work as intended. Users of v0.3.0 multi-database write mode should upgrade.
+Fix named-connection write targeting and permission checks. Users of v0.3.0 multi-database write mode should upgrade.
 
 ### Fixed
 
-- **Named write target and permissions** — `execute_write(connection=...)` now uses the selected database instead of always using `default`; write permission is checked against the *selected* connection. The write tool is registered when any connection opts in. Each connection's `CUBRID_<NAME>_MCP_WRITE` and `CUBRID_<NAME>_MCP_AUDIT_LOG` settings take effect independently, and writes are included in audit logs ([#136](https://github.com/cubrid-lab/cubrid-mcp-server/issues/136), [#137](https://github.com/cubrid-lab/cubrid-mcp-server/issues/137), [PR #138](https://github.com/cubrid-lab/cubrid-mcp-server/pull/138)) by @yeongseon.
+- Route `execute_write(connection=...)` to the selected database and check that connection's permission; register the tool when any connection opts in and apply per-connection write/audit settings, including write audit records [#138](https://github.com/cubrid-lab/cubrid-mcp-server/pull/138) by @yeongseon.
 
-**Contributors:** @yeongseon.
+### CI
+
+- Build and verify once before PyPI deployment [#139](https://github.com/cubrid-lab/cubrid-mcp-server/pull/139) by @yeongseon.
+- Update Dependabot metadata action [#134](https://github.com/cubrid-lab/cubrid-mcp-server/pull/134) by Dependabot.
 
 ## [0.3.0] - 2026-09-01
 
-This release adds schema Resources, MCP Prompt templates, named database connections, redacted audit logging and an optional DML write tool. **Read-only mode remains the default.** Review the write-mode limitation below before enabling it.
+Add MCP schema resources, prompts, named read connections, opt-in audit logging and an optional DML tool. Read-only remains the default.
 
 ### Upgrade notes
 
-- **Named-connection write limitation in this version** — In v0.3.0 the new `execute_write` tool takes no `connection` argument: it always writes to the `default` connection and is registered and permitted only by the default `CUBRID_MCP_WRITE` setting. Each connection's `CUBRID_<NAME>_MCP_WRITE` and `CUBRID_<NAME>_MCP_AUDIT_LOG` settings are parsed but not applied, and writes are not recorded in the audit log. v0.3.1 adds the `connection` argument and per-connection write/audit settings; use v0.3.1 or later before relying on named-connection write isolation ([#136](https://github.com/cubrid-lab/cubrid-mcp-server/issues/136), [#137](https://github.com/cubrid-lab/cubrid-mcp-server/issues/137), [PR #133](https://github.com/cubrid-lab/cubrid-mcp-server/pull/133), [v0.3.1 fix](https://github.com/cubrid-lab/cubrid-mcp-server/pull/138)) by @yeongseon.
+- In v0.3.0, `execute_write` has no `connection` argument: it always targets `default`, and only the default write flag controls registration and permission. Named write/audit settings are parsed but not applied, and writes are not audited. Upgrade to v0.3.1 for named write isolation [#133](https://github.com/cubrid-lab/cubrid-mcp-server/pull/133) by @yeongseon.
+- Change the project license from Apache-2.0 to MIT [#80](https://github.com/cubrid-lab/cubrid-mcp-server/pull/80) by @yeongseon.
 
 ### Added
 
-- **Schema MCP Resources** — `cubrid://schema` lists user tables and the `cubrid://schema/{table}` resource provides read-only column, key and index metadata ([PR #129](https://github.com/cubrid-lab/cubrid-mcp-server/pull/129)) by @yeongseon.
-
-- **MCP Prompt templates** — `summarize_table`, `explain_query`, `inspect_schema` and `find_index_candidates` guide callers to existing tools; the prompts do not execute SQL ([PR #130](https://github.com/cubrid-lab/cubrid-mcp-server/pull/130)) by @yeongseon.
-
-- **Named database connections** — `CUBRID_CONNECTIONS` and per-name settings add connection selection to the read tools while retaining the original `default` configuration ([PR #131](https://github.com/cubrid-lab/cubrid-mcp-server/pull/131)) by @yeongseon.
-
-- **Opt-in redacted audit logs** — `CUBRID_MCP_AUDIT_LOG` records statement category, identifiers, timing and row counts to stderr without raw SQL, parameters or literal values ([PR #132](https://github.com/cubrid-lab/cubrid-mcp-server/pull/132)) by @yeongseon.
-
-- **Optional DML tool** — `CUBRID_MCP_WRITE=1` enables `execute_write` for one atomic `INSERT`, `UPDATE` or `DELETE` statement. The tool is not registered by default; DDL and transaction-control statements are unsupported ([PR #133](https://github.com/cubrid-lab/cubrid-mcp-server/pull/133)) by @yeongseon.
-
-### Changed
-
-- **Stable lint rule selection** — Explicit Ruff rule selection prevents a tool update from unexpectedly expanding the required lint rules ([PR #90](https://github.com/cubrid-lab/cubrid-mcp-server/pull/90)) by @paikend.
-
-### Security
-
-- **Separate read and write paths** — `execute_query` continues to require read-only statements, and `execute_write` uses an opt-in DML-only whitelist. Use a database account with appropriate permissions; the v0.3.0 named-connection caveat above still applies ([PR #133](https://github.com/cubrid-lab/cubrid-mcp-server/pull/133)) by @yeongseon.
-
-### Documentation
-
-- **Contributor and project guides** — Added `ROADMAP.md` and repository-local `CONTRIBUTING.md` with development and CI instructions ([PR #121](https://github.com/cubrid-lab/cubrid-mcp-server/pull/121), [PR #122](https://github.com/cubrid-lab/cubrid-mcp-server/pull/122)) by @yeongseon.
-
-**Contributors:** @yeongseon, @paikend and @SHIL0018. @SHIL0018 made a first merged contribution in #98, adding project guidance for LLM clients.
-
-## [0.2.1] - 2026-08-06
-
-This release strengthens read-only SQL validation, limits query output, improves per-connection lifecycle safety and packaging, and requires FastMCP 3.x. The database account's privileges remain the final protection against unintended writes.
-
-### Upgrade notes
-
-- **FastMCP 3.x and bounded query results** — FastMCP 2.x is no longer supported (`fastmcp>=3.0,<4`). `execute_query` now returns at most `CUBRID_MCP_MAX_ROWS` rows (default 1000), truncates oversized individual values and reports the actual returned row count; `table_row_counts` is limited to 50 tables per call (#35, #37, #38, #45, [PR #61](https://github.com/cubrid-lab/cubrid-mcp-server/pull/61)) by @yeongseon.
-
-### Added
-
-- **Typing and release metadata** — A `py.typed` marker exposes package type information. The version comes from the package, and the CI/publish checks include coverage, lowest-direct dependencies, version consistency and attestations (#50, #51, #54, #55, #56, [PR #61](https://github.com/cubrid-lab/cubrid-mcp-server/pull/61)) by @yeongseon.
-
-### Changed
-
-- **Catalog and row representations** — Schema, index and row-count tools reject unknown or system-only tables instead of silently returning an invalid result. Binary data is base64-encoded when small or summarized by byte count when large (#42, #43, #47, #48, [PR #61](https://github.com/cubrid-lab/cubrid-mcp-server/pull/61)) by @yeongseon.
-
-- **Trace consistency** — `explain_query` keeps the connection locked for the full `SET TRACE` / `SHOW TRACE` sequence without consuming the user's result set (#44, [PR #61](https://github.com/cubrid-lab/cubrid-mcp-server/pull/61)) by @yeongseon.
+- Expose `cubrid://schema` and `cubrid://schema/{table}` resources [#129](https://github.com/cubrid-lab/cubrid-mcp-server/pull/129) by @yeongseon.
+- Add four MCP prompts for table summaries, plans, schema inspection and index candidates; prompts do not execute SQL [#130](https://github.com/cubrid-lab/cubrid-mcp-server/pull/130) by @yeongseon.
+- Add named database connections with `CUBRID_CONNECTIONS` and per-name read configuration [#131](https://github.com/cubrid-lab/cubrid-mcp-server/pull/131) by @yeongseon.
+- Add opt-in redacted stderr audit records for query category, identifiers, timing and row counts [#132](https://github.com/cubrid-lab/cubrid-mcp-server/pull/132) by @yeongseon.
+- Add optional atomic `execute_write` for INSERT, UPDATE and DELETE; no default registration, DDL or transaction-control support [#133](https://github.com/cubrid-lab/cubrid-mcp-server/pull/133) by @yeongseon.
+- Add `health_check` and lazy connection recovery [#113](https://github.com/cubrid-lab/cubrid-mcp-server/pull/113) by @yeongseon.
 
 ### Fixed
 
-- **Connection and configuration failures** — Missing/invalid configuration fails at startup; cached connections are closed before replacement, cursor use is serialized, passwords are excluded from config `repr()`, and error messages do not echo credentials. Logs go to stderr, keeping the stdio MCP protocol stream clean (#33, #34, #39, #41, #46, #57, [PR #61](https://github.com/cubrid-lab/cubrid-mcp-server/pull/61)) by @yeongseon.
-
-- **Query explanation and truncated display** — The `explain_query` tool rejects a multiple-statement bypass, and truncated results retain at least one row when appropriate ([PR #29](https://github.com/cubrid-lab/cubrid-mcp-server/pull/29), [PR #30](https://github.com/cubrid-lab/cubrid-mcp-server/pull/30)) by @paikend.
+- Enforce socket read timeouts, sanitize client errors and remove duplicate startup blocks [#108](https://github.com/cubrid-lab/cubrid-mcp-server/pull/108), [#114](https://github.com/cubrid-lab/cubrid-mcp-server/pull/114) by @yeongseon.
+- Fix duplicate server startup blocks that broke CI [#89](https://github.com/cubrid-lab/cubrid-mcp-server/pull/89) by @paikend.
 
 ### Security
 
-- **No hidden write inside a read-only query** — The full SQL token stream is checked: a CTE containing `DELETE` and a `SELECT ... FOR UPDATE` are refused, not accepted merely because the input begins with an allowed keyword. `explain_query` remains read-only regardless of `CUBRID_MCP_READONLY`; use a database user with only the required privileges (#40, #59, [PR #61](https://github.com/cubrid-lab/cubrid-mcp-server/pull/61)) by @yeongseon.
+- Strip SQL comments before validation, pin sqlparse below 1, limit SQL length, configure query timeouts and clean up connections on exit [#77](https://github.com/cubrid-lab/cubrid-mcp-server/pull/77), [#86](https://github.com/cubrid-lab/cubrid-mcp-server/pull/86) by @yeongseon.
 
 ### Documentation
 
-- **Installation and permissions** — The README describes source installation alongside PyPI entry points, and `SECURITY.md` gives correct per-table CUBRID GRANT syntax (#36, #49, [PR #61](https://github.com/cubrid-lab/cubrid-mcp-server/pull/61)) by @yeongseon.
+- Document the LLM threat model and connection concurrency model [#78](https://github.com/cubrid-lab/cubrid-mcp-server/pull/78), [#110](https://github.com/cubrid-lab/cubrid-mcp-server/pull/110) by @yeongseon.
+- Add LLM-facing project guidance [#98](https://github.com/cubrid-lab/cubrid-mcp-server/pull/98) by @SHIL0018 (first contribution 🎉).
+- Add contributor and roadmap guides and an independence notice [#121](https://github.com/cubrid-lab/cubrid-mcp-server/pull/121), [#122](https://github.com/cubrid-lab/cubrid-mcp-server/pull/122), [#128](https://github.com/cubrid-lab/cubrid-mcp-server/pull/128) by @yeongseon.
+
+### CI
+
+- Add Makefile targets, CodeQL, upstream canaries, cookbook verification and review/documentation guards [#64](https://github.com/cubrid-lab/cubrid-mcp-server/pull/64), [#66](https://github.com/cubrid-lab/cubrid-mcp-server/pull/66), [#67](https://github.com/cubrid-lab/cubrid-mcp-server/pull/67), [#79](https://github.com/cubrid-lab/cubrid-mcp-server/pull/79), [#85](https://github.com/cubrid-lab/cubrid-mcp-server/pull/85), [#97](https://github.com/cubrid-lab/cubrid-mcp-server/pull/97), [#116](https://github.com/cubrid-lab/cubrid-mcp-server/pull/116), [#119](https://github.com/cubrid-lab/cubrid-mcp-server/pull/119), [#120](https://github.com/cubrid-lab/cubrid-mcp-server/pull/120) by @yeongseon.
+- Pin Ruff lint rules [#90](https://github.com/cubrid-lab/cubrid-mcp-server/pull/90) by @paikend.
+- Update development dependencies and CI actions [#68](https://github.com/cubrid-lab/cubrid-mcp-server/pull/68), [#69](https://github.com/cubrid-lab/cubrid-mcp-server/pull/69), [#70](https://github.com/cubrid-lab/cubrid-mcp-server/pull/70), [#71](https://github.com/cubrid-lab/cubrid-mcp-server/pull/71), [#72](https://github.com/cubrid-lab/cubrid-mcp-server/pull/72), [#92](https://github.com/cubrid-lab/cubrid-mcp-server/pull/92), [#99](https://github.com/cubrid-lab/cubrid-mcp-server/pull/99), [#117](https://github.com/cubrid-lab/cubrid-mcp-server/pull/117), [#118](https://github.com/cubrid-lab/cubrid-mcp-server/pull/118), [#135](https://github.com/cubrid-lab/cubrid-mcp-server/pull/135) by Dependabot.
 
 ### Tests
 
-- **Safety and renderer regressions** — Added edge-case tests for SQL safety, row rendering, values and identifier quoting; pytest now continues to report the full failure surface instead of stopping after 25 failures ([PR #31](https://github.com/cubrid-lab/cubrid-mcp-server/pull/31), #60, [PR #61](https://github.com/cubrid-lab/cubrid-mcp-server/pull/61)) by @paikend and @yeongseon.
+- Cover read-only SQL checker edge cases [#109](https://github.com/cubrid-lab/cubrid-mcp-server/pull/109) by @yeongseon.
 
-**Contributors:** @paikend and @yeongseon. @yeongseon made a first merged contribution in #61.
+## [0.2.1] - 2026-08-06
+
+This release strengthens read-only SQL checks, bounds query results, improves connection lifecycle and requires FastMCP 3.x.
+
+### Upgrade notes
+
+- Require `fastmcp>=3.0,<4` and limit query results to `CUBRID_MCP_MAX_ROWS` (default 1000); cap row counts at 50 tables per call [#61](https://github.com/cubrid-lab/cubrid-mcp-server/pull/61) by @yeongseon (first contribution 🎉).
+- Require `pycubrid>=1.4,<2` for upstream driver fixes [#28](https://github.com/cubrid-lab/cubrid-mcp-server/pull/28) by @paikend.
+
+### Added
+
+- Add typed-package metadata and release verification including coverage, dependency floors, version consistency and attestations [#61](https://github.com/cubrid-lab/cubrid-mcp-server/pull/61) by @yeongseon.
+
+### Changed
+
+- Validate user-table names, encode small binary values as base64, summarize large values and serialize the full trace lifecycle [#61](https://github.com/cubrid-lab/cubrid-mcp-server/pull/61) by @yeongseon.
+
+### Fixed
+
+- Validate startup configuration, close stale connections, serialize cursor access and keep credentials out of client errors and logs [#61](https://github.com/cubrid-lab/cubrid-mcp-server/pull/61) by @yeongseon.
+- Keep at least one row when truncating oversized results [#30](https://github.com/cubrid-lab/cubrid-mcp-server/pull/30) by @paikend.
+
+### Security
+
+- Reject multi-statement plans, write CTEs and `SELECT ... FOR UPDATE`; keep `explain_query` read-only regardless of the whitelist setting [#29](https://github.com/cubrid-lab/cubrid-mcp-server/pull/29) by @paikend.
+- Strengthen SQL token validation and document least-privilege GRANT syntax [#61](https://github.com/cubrid-lab/cubrid-mcp-server/pull/61) by @yeongseon.
+
+### Tests
+
+- Cover SQL safety, renderers, coercion, explain acceptance and identifier escaping [#31](https://github.com/cubrid-lab/cubrid-mcp-server/pull/31) by @paikend.
 
 **Full Changelog**: https://github.com/cubrid-lab/cubrid-mcp-server/compare/v0.1.0...v0.2.1
 
@@ -396,16 +399,19 @@ This release strengthens read-only SQL validation, limits query output, improves
 
 ## [0.1.0] - 2026-04-13
 
-This first release provides ten MCP tools for inspecting CUBRID tables, schema, indexes, sequences and query results. It includes the initial four-tool implementation and six additional tools merged before the v0.1.0 tag; all database access is read-only by default.
+The first release provides ten MCP tools for inspecting CUBRID tables, schema, indexes, serials and query results; database access is read-only by default.
 
 ### Added
 
-- **Ten inspection tools** — `all_table_names`, `filter_table_names`, `schema_definitions`, `describe_table`, `list_indexes`, `explain_query`, `table_row_counts`, `list_serials`, `list_class_hierarchy` and `execute_query` are present in the tagged server ([PR #14](https://github.com/cubrid-lab/cubrid-mcp-server/pull/14), [PR #27](https://github.com/cubrid-lab/cubrid-mcp-server/pull/27)) by @paikend.
-
-- **Connection and setup** — Environment-based CUBRID configuration, a connection wrapper with reconnection handling, and the client setup guide are included ([PR #25](https://github.com/cubrid-lab/cubrid-mcp-server/pull/25)) by @paikend.
+- Add the project license and initial package setup [#1](https://github.com/cubrid-lab/cubrid-mcp-server/pull/1), [#10](https://github.com/cubrid-lab/cubrid-mcp-server/pull/10) by @paikend (first contribution 🎉).
+- Configure CUBRID using environment variables and reconnect through the database wrapper [#11](https://github.com/cubrid-lab/cubrid-mcp-server/pull/11), [#13](https://github.com/cubrid-lab/cubrid-mcp-server/pull/13), [#19](https://github.com/cubrid-lab/cubrid-mcp-server/pull/19), [#25](https://github.com/cubrid-lab/cubrid-mcp-server/pull/25) by @paikend.
+- Provide ten inspection tools, including table discovery, schema, indexes, plans, row counts, serials, hierarchy and queries [#14](https://github.com/cubrid-lab/cubrid-mcp-server/pull/14), [#27](https://github.com/cubrid-lab/cubrid-mcp-server/pull/27) by @paikend.
+- Use FastMCP and align package version metadata [#17](https://github.com/cubrid-lab/cubrid-mcp-server/pull/17), [#18](https://github.com/cubrid-lab/cubrid-mcp-server/pull/18) by @paikend.
 
 ### Security
 
-- **Read-only default** — The SQL safety checker limits the default query path, and the security guide recommends using a database account without write permissions; this is not a promise that every CUBRID configuration has been tested ([PR #12](https://github.com/cubrid-lab/cubrid-mcp-server/pull/12), [PR #15](https://github.com/cubrid-lab/cubrid-mcp-server/pull/15)) by @paikend.
+- Enforce the read-only query path and recommend a least-privilege database account [#12](https://github.com/cubrid-lab/cubrid-mcp-server/pull/12), [#15](https://github.com/cubrid-lab/cubrid-mcp-server/pull/15) by @paikend.
 
-**Contributors:** @paikend (#1) made the first merged contribution.
+### CI
+
+- Add lint, test, live integration and PyPI publication workflows [#16](https://github.com/cubrid-lab/cubrid-mcp-server/pull/16), [#25](https://github.com/cubrid-lab/cubrid-mcp-server/pull/25) by @paikend.
