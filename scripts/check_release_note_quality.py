@@ -29,8 +29,9 @@ PR_LINK = re.compile(
 )
 BYLINE = re.compile(r"\bby (?:@[A-Za-z0-9-]+|Dependabot\b)")
 DETACHED_CREDITS = re.compile(
-    r"^\s*(?:\*\*|#{1,6}\s+)?(?:Contributors|First merged contributions|New contributors)"
-    r"(?:\*\*)?\s*[:*]*\s*(?:\*\*)?",
+    r"^[ \t]*(?:\*\*)?(?:Contributors|First merged contributions|New contributors)"
+    r"(?:\*\*)?[ \t]*:|^[ \t]*#{1,6}[ \t]+"
+    r"(?:Contributors|First merged contributions|New contributors)[ \t]*:?[ \t]*$",
     re.IGNORECASE | re.MULTILINE,
 )
 
