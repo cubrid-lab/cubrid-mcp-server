@@ -63,3 +63,26 @@ def _missing(sample: str) -> Exception:
 def test_version_scoped_extraction() -> None:
     sample = "## [0.8.1] - 2026-11-17\n" + GOOD + "\n## [0.8.0] - 2026-11-05\nOld"
     assert MODULE.release_section(sample, "0.8.1").strip() == GOOD.strip()
+
+
+def test_rejects_long_intro() -> None:
+    bad = "A" * 301 + "\n" + GOOD[GOOD.index("### Fixed") :]
+    assert any("summary exceeds" in e for e in MODULE.violations(bad))
+
+
+def test_rejects_long_entry_including_continuation() -> None:
+    bad = GOOD.replace("### Documentation", "  " + "x" * 351 + "\n\n### Documentation")
+    assert any("entry in Fixed exceeds" in e for e in MODULE.violations(bad))
+
+
+def test_rejects_long_total_even_with_short_entries() -> None:
+    entries = "\n".join(f"- Change {i}: " + "x" * 200 for i in range(35))
+    bad = "Short summary.\n\n### Fixed\n\n" + entries
+    errors = MODULE.violations(bad)
+    assert any("release body exceeds" in e for e in errors)
+    assert not any("entry in" in e for e in errors)
+
+
+def test_long_link_destinations_do_not_consume_prose_budget() -> None:
+    body = GOOD.replace("pull/10", "pull/" + "1" * 500)
+    assert MODULE.violations(body) == []
