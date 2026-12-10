@@ -1439,6 +1439,15 @@ def main(argv: list[str] | None = None) -> None:
         print(f"configuration error: {exc}", file=sys.stderr)
         raise SystemExit(1) from exc
 
+    # Startup checks only the configuration, so a client shows the server as
+    # connected even when CUBRID is unreachable. Say so in the log, naming the
+    # connections but never their hosts or credentials (#488).
+    logger.info(
+        "configured connections: %s; CUBRID is contacted on the first tool call that "
+        "uses a connection, not at startup",
+        ", ".join(context.registry.configs),
+    )
+
     import atexit
 
     def _cleanup() -> None:

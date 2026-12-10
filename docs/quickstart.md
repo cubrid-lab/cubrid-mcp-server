@@ -264,7 +264,10 @@ python check_connection.py
 The server first writes its FastMCP banner and a `Starting MCP server` line to
 standard error, and FastMCP may log an HTTP request to `pypi.org`, its own
 check for a newer version. These lines only show that the process started.
-Then the script prints:
+Current `main`, which is ahead of the 0.5.1 package of the recorded run, also
+writes a `configured connections: default; …` line before the banner, saying
+that the server contacts CUBRID only when a tool is called. Then the script
+prints:
 
 ```text
 Tools: all_table_names, describe_table, execute_query, explain_query, filter_table_names, health_check, list_class_hierarchy, list_indexes, list_serials, schema_definitions, table_row_counts
@@ -351,7 +354,7 @@ terminal, find the same output as described in
 | `cubrid-mcp-server not found: activate the virtual environment from Step 2.` | The client cannot find the server's command. | Run `source .venv/bin/activate` (`.venv\Scripts\activate` on Windows) in this folder. A chat client needs the command's full path instead (`which cubrid-mcp-server`, or `where cubrid-mcp-server` on Windows). |
 | `MCP_READER_PASSWORD is not set in this terminal (see Step 3).` | The configuration has no password to pass on. | Run the scripts in the terminal where you set it in Step 3, or set it again with the account's password. |
 | `configuration error: missing required environment variable: CUBRID_HOST` | The server started without its settings. | The client's `env` block, not your terminal, must hold the `CUBRID_*` variables. |
-| `health_check: {"ok":false,"error":"DatabaseError"}` | The client reached the server, but the server could not connect to CUBRID. | The server's error output names the cause: `failed to connect to CUBRID broker` (nothing at that host and port: is the lab running?), `Failed to connect to database server, 'nosuchdb', ...` (wrong database name) or `Incorrect or missing password.` (wrong `MCP_READER_PASSWORD`). |
+| `health_check: {"ok":false,"error":"failed to connect to CUBRID (details are in the server's stderr log; see https://cubrid-lab.github.io/cubrid-mcp-server/TROUBLESHOOTING/)"}`, or `health_check: {"ok":false,"error":"DatabaseError"}` from a release that predates this message | The client reached the server, but the server could not connect to CUBRID. | The server's error output names the cause: `failed to connect to CUBRID broker` (nothing at that host and port: is the lab running?), `Failed to connect to database server, 'nosuchdb', ...` (wrong database name) or `Incorrect or missing password.` (wrong `MCP_READER_PASSWORD`). |
 | `Error calling tool 'execute_query': query failed: ProgrammingError` | CUBRID rejected the statement. | The server's error output says `Unknown class "mcp_reader.mcp_quickstart_books"` (write the owner: `dba.mcp_quickstart_books`) or `SELECT is not authorized on ...` (the account has no `SELECT` grant on that table). |
 | `Stopped without changes: the user mcp_reader or the table mcp_quickstart_books already exists.` | An earlier run, or someone else, already created one of them. | Run `cleanup_lab.py` below; it removes only objects this walkthrough created. |
 

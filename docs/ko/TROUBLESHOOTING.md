@@ -13,13 +13,15 @@
 | 메시지 | 나타나는 곳 | 섹션 |
 |---|---|---|
 | `configuration error: missing required environment variable: CUBRID_HOST`(또는 다른 `CUBRID_*` 이름) | 시작 시 서버의 오류 출력. 클라이언트는 서버를 실패로 표시 | [클라이언트가 서버에 연결되지 않음](#the-client-cannot-connect-to-the-server) |
-| `failed to connect to CUBRID` | 모든 도구 호출 결과 | [CUBRID 연결 거부](#cubrid-connection-refused) |
-| `health_check` → `{"ok":false,"error":"DatabaseError"}` | `health_check` 결과 | [CUBRID 연결 거부](#cubrid-connection-refused) |
+| `failed to connect to CUBRID (details are in the server's stderr log; see https://cubrid-lab.github.io/cubrid-mcp-server/TROUBLESHOOTING/)` | 모든 도구 호출 결과와 `health_check` 결과의 `error` | [CUBRID 연결 거부](#cubrid-connection-refused) |
+| `health_check` → `{"ok":false,"error":"OperationalError"}`(또는 다른 예외 클래스 이름) | 이미 열려 있던 연결이 응답하지 않을 때의 `health_check` 결과 | [CUBRID 연결 거부](#cubrid-connection-refused) |
 | `query failed: ProgrammingError` | `execute_query` 결과 | [쿼리 권한 거부](#permission-denied-on-queries) |
 | `query failed: OperationalError` | `execute_query` 결과 | [CUBRID 연결 거부](#cubrid-connection-refused) |
 | `query exceeded timeout of 30s (CUBRID_MCP_QUERY_TIMEOUT)` | `execute_query` 결과 | [쿼리 타임아웃 의미](#query-timeout-semantics) |
 | `DELETE is not permitted in read-only mode; allowed statements: ...`(또는 다른 키워드) | `execute_query` 결과 | [읽기 전용 거부](#read-only-rejection) |
 | 메시지 없음: 서버는 연결됨으로 표시되지만 모든 도구가 실패함 | MCP 클라이언트 | [서버는 연결됨으로 표시되지만 모든 도구가 실패함](#server-shows-as-connected-but-every-tool-fails) |
+
+stderr 로그 안내가 추가되기 전의 릴리스는 `failed to connect to CUBRID`만 표시하고, 같은 실패에서 `health_check`는 `{"ok":false,"error":"DatabaseError"}`를 반환합니다.
 
 [빠른 시작의 실패 표](quickstart.md#if-something-fails)에도 같은 메시지와 서버 오류 출력에 나오는 원인이 정리되어 있습니다.
 
@@ -37,9 +39,9 @@
 
 ## 서버는 연결됨으로 표시되지만 모든 도구가 실패함
 
-**증상:** MCP 클라이언트에 서버와 도구가 표시되지만 모든 도구 호출이 실패함(예: `failed to connect to CUBRID`).
+**증상:** MCP 클라이언트에 서버와 도구가 표시되지만 모든 도구 호출이 실패함(예: `failed to connect to CUBRID (details are in the server's stderr log; …)`).
 
-서버는 데이터베이스에 접속하지 않고 시작하며, CUBRID 연결은 첫 도구 호출 때 엽니다. 따라서 서버가 실행 중이라는 것은 설정을 읽었다는 뜻일 뿐, CUBRID에 접속할 수 있거나 자격 증명이 유효하다는 뜻은 아닙니다. `health_check`를 호출하고 서버의 오류 출력을 확인한 뒤 [CUBRID 연결 거부](#cubrid-connection-refused)를 차례로 점검하세요.
+서버는 데이터베이스에 접속하지 않고 시작하며, CUBRID 연결은 첫 도구 호출 때 엽니다. 서버가 시작할 때 오류 출력에 남기는 `configured connections: …` 줄도 이를 알려 줍니다. 따라서 서버가 실행 중이라는 것은 설정을 읽었다는 뜻일 뿐, CUBRID에 접속할 수 있거나 자격 증명이 유효하다는 뜻은 아닙니다. `health_check`를 호출하고 서버의 오류 출력을 확인한 뒤 [CUBRID 연결 거부](#cubrid-connection-refused)를 차례로 점검하세요.
 
 <a id="cubrid-connection-refused"></a>
 
