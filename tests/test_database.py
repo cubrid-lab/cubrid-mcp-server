@@ -1209,6 +1209,12 @@ def test_health_check_connect_failure_is_sanitized_and_logged(
     _assert_no_connection_details(str(status))
     assert "db.internal" in caplog.text
     assert "hunter2-secret" in caplog.text
+    # connect() logs the cause with its traceback; health_check adds one line
+    # without it, so a single failure prints the traceback once.
+    assert sum(1 for record in caplog.records if record.exc_info) == 1
+    last = caplog.records[-1]
+    assert last.getMessage() == "health check failed: could not connect to CUBRID"
+    assert last.exc_info is None
 
 
 def test_health_check_ping_failure_is_sanitized_and_logged(

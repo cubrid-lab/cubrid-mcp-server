@@ -466,11 +466,12 @@ class Database:
         with self._lock:
             try:
                 connection = self.connect()
-            except Exception as exc:
+            except Exception:
                 # A failed connect() caches no connection, so there is nothing to
-                # discard; it has already logged the details to stderr. Return the
-                # constant rather than str(exc), so no detail can reach the client.
-                logger.error("health check failed", exc_info=exc)
+                # discard. It has already logged the details and the traceback to
+                # stderr, so this line adds no second copy of the traceback. Return
+                # the constant rather than str(exc), so no detail can reach the client.
+                logger.error("health check failed: could not connect to CUBRID")
                 return {"ok": False, "error": CONNECT_FAILURE_MESSAGE}
             try:
                 version = connection.get_server_version()
