@@ -249,10 +249,11 @@ asyncio.run(main())
 python check_connection.py
 ```
 
-서버는 먼저 `configured connections: default; …` 줄, FastMCP 배너, `Starting MCP server` 줄을
-표준 오류로 출력하며, FastMCP가 새 버전을 확인하려고 `pypi.org`에 보낸 HTTP 요청을 기록할 수도
-있습니다. 이 줄들은 프로세스가 시작되었다는 것만 보여 줍니다. 첫 줄이 말하듯 서버는 도구가 호출될
-때에야 CUBRID에 접속합니다. 그다음 스크립트가 다음을 출력합니다.
+서버는 먼저 FastMCP 배너와 `Starting MCP server` 줄을 표준 오류로 출력하며, FastMCP가 새 버전을
+확인하려고 `pypi.org`에 보낸 HTTP 요청을 기록할 수도 있습니다. 이 줄들은 프로세스가 시작되었다는
+것만 보여 줍니다. 기록된 실행의 0.5.1 패키지보다 앞선 현재 `main`은 배너 앞에
+`configured connections: default; …` 줄도 출력하며, 도구가 호출될 때에야 서버가 CUBRID에 접속한다고
+알려 줍니다. 그다음 스크립트가 다음을 출력합니다.
 
 ```text
 Tools: all_table_names, describe_table, execute_query, explain_query, filter_table_names, health_check, list_class_hierarchy, list_indexes, list_serials, schema_definitions, table_row_counts

@@ -261,11 +261,13 @@ asyncio.run(main())
 python check_connection.py
 ```
 
-The server first writes a `configured connections: default; …` line, its
-FastMCP banner and a `Starting MCP server` line to standard error, and FastMCP
-may log an HTTP request to `pypi.org`, its own check for a newer version. These
-lines only show that the process started: as the first one says, the server
-contacts CUBRID only when a tool is called. Then the script prints:
+The server first writes its FastMCP banner and a `Starting MCP server` line to
+standard error, and FastMCP may log an HTTP request to `pypi.org`, its own
+check for a newer version. These lines only show that the process started.
+Current `main`, which is ahead of the 0.5.1 package of the recorded run, also
+writes a `configured connections: default; …` line before the banner, saying
+that the server contacts CUBRID only when a tool is called. Then the script
+prints:
 
 ```text
 Tools: all_table_names, describe_table, execute_query, explain_query, filter_table_names, health_check, list_class_hierarchy, list_indexes, list_serials, schema_definitions, table_row_counts
