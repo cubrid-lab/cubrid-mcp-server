@@ -38,18 +38,44 @@ _CONFIG = Config(
 TOOLS = ["execute_query", "execute_write", "explain_query"]
 
 
-class ForbiddenDatabase:
+class _StubDatabase:
+    """Database stand-in whose every database-touching method raises ``error``.
+
+    The methods are listed explicitly (rather than answering any attribute lookup)
+    so the stub follows the normal attribute contract and a test that reaches one
+    of them fails for the right reason.
+    """
+
+    def __init__(self, error: Exception) -> None:
+        self._error = error
+
+    def fetch_many(self, *_args: Any, **_kwargs: Any) -> Any:
+        raise self._error
+
+    def fetch_all(self, *_args: Any, **_kwargs: Any) -> Any:
+        raise self._error
+
+    def execute_write(self, *_args: Any, **_kwargs: Any) -> Any:
+        raise self._error
+
+    def trace_enabled(self, *_args: Any, **_kwargs: Any) -> Any:
+        raise self._error
+
+    def cursor(self, *_args: Any, **_kwargs: Any) -> Any:
+        raise self._error
+
+    def exclusive(self, *_args: Any, **_kwargs: Any) -> Any:
+        raise self._error
+
+
+def ForbiddenDatabase() -> _StubDatabase:
     """Any database work fails the test: a rejected statement never reaches CUBRID."""
-
-    def __getattr__(self, name: str) -> Any:
-        raise AssertionError(f"the database must not be used ({name})")
+    return _StubDatabase(AssertionError("the database must not be used"))
 
 
-class ReachedDatabase:
+def ReachedDatabase() -> _StubDatabase:
     """Marks that the statement got past validation and into database code."""
-
-    def __getattr__(self, name: str) -> Any:
-        raise RuntimeError("reached database")
+    return _StubDatabase(RuntimeError("reached database"))
 
 
 def _records(buf: io.StringIO) -> list[dict[str, Any]]:
