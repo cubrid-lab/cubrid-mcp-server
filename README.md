@@ -317,6 +317,8 @@ Set `CUBRID_MCP_AUDIT_LOG=1` to record every executed statement (`execute_query`
 
 The **raw SQL text, bound parameters, and literal values are never logged**, so secrets embedded in a query (e.g. `WHERE token = '...'`) do not reach the audit stream. Records go to `stderr` only and never to `stdout`.
 
+A statement rejected for exceeding `CUBRID_MCP_MAX_SQL_LENGTH` is not scanned: its single `error` record has `category: null`, `identifiers: []` and only the numeric `sql_length`, so an oversized request costs no lexical processing for the audit log.
+
 
 ## Development
 

@@ -286,6 +286,8 @@ Claude Desktop 설정 파일에 추가합니다(Settings → Developer → Edit 
 
 **원본 SQL 텍스트, 바인드 파라미터, 리터럴 값은 절대 기록되지 않습니다.**
 
+`CUBRID_MCP_MAX_SQL_LENGTH`를 초과해 거부된 문장은 분석하지 않습니다. 이때 `error` 레코드 한 건에는 `category: null`, `identifiers: []`, 숫자 `sql_length`만 담기므로 지나치게 긴 요청이 감사 로그를 위한 어휘 분석 비용을 만들지 않습니다.
+
 ## 개발
 
 ```bash
