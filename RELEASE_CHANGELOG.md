@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.8.2](https://github.com/cubrid-lab/cubrid-mcp-server/compare/v0.8.1...v0.8.2) (2026-12-12)
+
+
+### Documentation
+
+* link the organization PR review standard ([#657](https://github.com/cubrid-lab/cubrid-mcp-server/issues/657)) ([3c0dc3b](https://github.com/cubrid-lab/cubrid-mcp-server/commit/3c0dc3bbd03cdfc06639106fda3023e1d27115aa))
+* say the tool-choice table is intended for reads, enforced by the account ([#656](https://github.com/cubrid-lab/cubrid-mcp-server/issues/656)) ([1af2c44](https://github.com/cubrid-lab/cubrid-mcp-server/commit/1af2c441855b5ed41cec9ccbf87a72919aa58822))
+
 ## [0.8.1](https://github.com/cubrid-lab/cubrid-mcp-server/compare/v0.8.0...v0.8.1) (2026-12-07)
 
 
