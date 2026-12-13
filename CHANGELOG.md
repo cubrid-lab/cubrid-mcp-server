@@ -72,23 +72,39 @@ This release stops echoing oversized unknown table names, reads fewer rows for s
 
 ## [0.8.0] - 2026-11-05
 
-Use `cubrid-mcp-server --help` or `--version` without configuring a database. Both commands exit successfully and print to stderr, leaving stdout available for MCP.
+This release improves CLI usability, setup and security documentation, and build and test reliability.
 
 ### Added
 
-- The console and module entry points handle help and version before reading configuration. Unknown arguments exit with status 2. (#496)
+- Support `--help` and `--version` before database configuration, keeping stdout available for MCP; unknown arguments exit with status 2. [#496](https://github.com/cubrid-lab/cubrid-mcp-server/pull/496) by @Oscar-Williams (first contribution 🎉).
 
 ### Fixed
 
-- Source builds require setuptools 77 or newer for SPDX license metadata. Translation checks now consider both paths when a file is renamed. (#512, #468)
+- Require setuptools 77+ for source builds using SPDX license metadata. [#512](https://github.com/cubrid-lab/cubrid-mcp-server/pull/512) by @kcncb.
+- Check both sides of renamed files for translation synchronization. [#468](https://github.com/cubrid-lab/cubrid-mcp-server/pull/468) by @Muhtasim-Munif-Fahim (first contribution 🎉).
 
 ### Documentation
 
-- Troubleshooting uses the literal error messages and least-privilege account guidance. The security docs clarify that write auditing requires opt-in. The Korean multi-connection example supplies settings for both named connections. (#509, #510, #511, #514)
+- Correct the documented SQLAlchemy compatibility range. [#508](https://github.com/cubrid-lab/cubrid-mcp-server/pull/508) by @sarankumar1325 (first contribution 🎉).
+- Complete the Korean multi-connection configuration example. [#509](https://github.com/cubrid-lab/cubrid-mcp-server/pull/509) by @sarankumar1325.
+- Use literal troubleshooting errors and recommend least-privilege accounts instead of enabling writes. [#510](https://github.com/cubrid-lab/cubrid-mcp-server/pull/510), [#511](https://github.com/cubrid-lab/cubrid-mcp-server/pull/511) by @sarankumar1325.
+- Clarify that write auditing requires opt-in and add stable Security Model anchors. [#514](https://github.com/cubrid-lab/cubrid-mcp-server/pull/514), [#515](https://github.com/cubrid-lab/cubrid-mcp-server/pull/515) by @sarankumar1325.
+- Improve bug-report diagnostic prompts and title examples. [#493](https://github.com/cubrid-lab/cubrid-mcp-server/pull/493) by @Ai-Siiii (first contribution 🎉).
+- Align README icons and site colors with the CUBRID Python branding. [#495](https://github.com/cubrid-lab/cubrid-mcp-server/pull/495), [#498](https://github.com/cubrid-lab/cubrid-mcp-server/pull/498) by @yeongseon.
+- Clarify contributor guidance for readable communication and comments. [#458](https://github.com/cubrid-lab/cubrid-mcp-server/pull/458) by @yeongseon.
 
-**Contributors:** @Muhtasim-Munif-Fahim, @OpenDeernet, @kcncb, @yeongseon, @Ochibueze474, @Oscar-Williams, @Ai-Siiii, @inmassat, @Dikshant-Neupane, @a3643605788, @sarankumar1325.
+### CI
 
-**First merged contributions:** @Muhtasim-Munif-Fahim (#468), @OpenDeernet (#471), @kcncb (#474), @Ochibueze474 (#464), @Oscar-Williams (#496), @Ai-Siiii (#493), @inmassat (#497), @Dikshant-Neupane (#499), @a3643605788 (#500), @sarankumar1325 (#508).
+- Update development dependencies and pinned CI actions. [#517](https://github.com/cubrid-lab/cubrid-mcp-server/pull/517), [#518](https://github.com/cubrid-lab/cubrid-mcp-server/pull/518), [#519](https://github.com/cubrid-lab/cubrid-mcp-server/pull/519), [#520](https://github.com/cubrid-lab/cubrid-mcp-server/pull/520), [#521](https://github.com/cubrid-lab/cubrid-mcp-server/pull/521) by Dependabot.
+
+### Tests
+
+- Cover Docker exit-status and timeout handling. [#471](https://github.com/cubrid-lab/cubrid-mcp-server/pull/471) by @OpenDeernet (first contribution 🎉).
+- Check README optional settings against configuration defaults. [#474](https://github.com/cubrid-lab/cubrid-mcp-server/pull/474) by @kcncb (first contribution 🎉).
+- Verify unknown tables are rejected before schema metadata queries. [#464](https://github.com/cubrid-lab/cubrid-mcp-server/pull/464) by @Ochibueze474 (first contribution 🎉).
+- Cover malformed PyPI duplicate-guard metadata. [#497](https://github.com/cubrid-lab/cubrid-mcp-server/pull/497) by @inmassat (first contribution 🎉).
+- Cover invalid manifest versions in the release-label reconciler. [#499](https://github.com/cubrid-lab/cubrid-mcp-server/pull/499) by @Dikshant-Neupane (first contribution 🎉).
+- Cover malformed SHA-256 maps in release summaries. [#500](https://github.com/cubrid-lab/cubrid-mcp-server/pull/500) by @a3643605788 (first contribution 🎉).
 
 ## [0.7.0] - 2026-10-27
 
