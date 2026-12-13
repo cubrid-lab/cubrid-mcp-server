@@ -1130,11 +1130,31 @@ _LEAKY_MESSAGE = (
     "password=hunter2-secret while running SELECT ssn FROM payroll"
 )
 _SECRETS = ("db.internal", "secretdb", "hunter2-secret", "app_user", "payroll")
+# What a client sees when the connection cannot be opened. The tool error and the
+# health_check error carry no connection details, so the fixed hint says where they
+# are: the server's stderr log and the Troubleshooting page (#488). Spelled out
+# rather than imported, because the docs quote this exact text.
+_CONNECT_FAILURE_TEXT = (
+    "failed to connect to CUBRID (details are in the server's stderr log; "
+    "see https://cubrid-lab.github.io/cubrid-mcp-server/TROUBLESHOOTING/)"
+)
 
 
 def _assert_no_secrets(text: str) -> None:
     for secret in _SECRETS:
         assert secret not in text
+
+
+def _assert_no_connection_details(text: str) -> None:
+    """The client-visible text names none of the configured connection settings (#488)."""
+    for detail in (
+        _LEAKY_CONFIG.host,
+        str(_LEAKY_CONFIG.port),
+        _LEAKY_CONFIG.database,
+        _LEAKY_CONFIG.user,
+        _LEAKY_CONFIG.password,
+    ):
+        assert detail not in text
 
 
 def _connect_raises(**_k: Any) -> Any:
@@ -1149,7 +1169,8 @@ def test_connect_failure_is_sanitized_and_logged(
     with caplog.at_level("ERROR", logger="cubrid_mcp_server.database"):
         with pytest.raises(DatabaseError) as info:
             db.connect()
-    assert str(info.value) == "failed to connect to CUBRID"
+    assert str(info.value) == _CONNECT_FAILURE_TEXT
+    _assert_no_connection_details(str(info.value))
     assert "db.internal" in caplog.text
     assert "secretdb" in caplog.text
     assert "hunter2-secret" in caplog.text  # cause preserved via exc_info
@@ -1169,7 +1190,10 @@ def test_connect_failure_sanitized_on_every_entry_point(
         else:
             with db.exclusive():
                 pass
+    # Every tool path surfaces connect()'s text unchanged, hint included.
+    assert str(info.value) == _CONNECT_FAILURE_TEXT
     _assert_no_secrets(str(info.value))
+    _assert_no_connection_details(str(info.value))
 
 
 def test_health_check_connect_failure_is_sanitized_and_logged(
@@ -1179,10 +1203,18 @@ def test_health_check_connect_failure_is_sanitized_and_logged(
     db = Database(_LEAKY_CONFIG)
     with caplog.at_level("ERROR", logger="cubrid_mcp_server.database"):
         status = db.health_check()
-    assert status == {"ok": False, "error": "DatabaseError"}
+    # The same text the tools fail with, not only the class name "DatabaseError".
+    assert status == {"ok": False, "error": _CONNECT_FAILURE_TEXT}
     _assert_no_secrets(str(status))
+    _assert_no_connection_details(str(status))
     assert "db.internal" in caplog.text
     assert "hunter2-secret" in caplog.text
+    # connect() logs the cause with its traceback; health_check adds one line
+    # without it, so a single failure prints the traceback once.
+    assert sum(1 for record in caplog.records if record.exc_info) == 1
+    last = caplog.records[-1]
+    assert last.getMessage() == "health check failed: could not connect to CUBRID"
+    assert last.exc_info is None
 
 
 def test_health_check_ping_failure_is_sanitized_and_logged(

@@ -251,7 +251,9 @@ python check_connection.py
 
 서버는 먼저 FastMCP 배너와 `Starting MCP server` 줄을 표준 오류로 출력하며, FastMCP가 새 버전을
 확인하려고 `pypi.org`에 보낸 HTTP 요청을 기록할 수도 있습니다. 이 줄들은 프로세스가 시작되었다는
-것만 보여 줍니다. 그다음 스크립트가 다음을 출력합니다.
+것만 보여 줍니다. 기록된 실행의 0.5.1 패키지보다 앞선 현재 `main`은 배너 앞에
+`configured connections: default; …` 줄도 출력하며, 도구가 호출될 때에야 서버가 CUBRID에 접속한다고
+알려 줍니다. 그다음 스크립트가 다음을 출력합니다.
 
 ```text
 Tools: all_table_names, describe_table, execute_query, explain_query, filter_table_names, health_check, list_class_hierarchy, list_indexes, list_serials, schema_definitions, table_row_counts
@@ -336,7 +338,7 @@ Error calling tool 'execute_query': DELETE is not permitted in read-only mode; a
 | `cubrid-mcp-server not found: activate the virtual environment from Step 2.` | 클라이언트가 서버 명령을 찾지 못합니다. | 이 폴더에서 `source .venv/bin/activate`(Windows에서는 `.venv\Scripts\activate`)를 실행하세요. 채팅 클라이언트에는 대신 명령의 전체 경로(`which cubrid-mcp-server`, Windows에서는 `where cubrid-mcp-server`)가 필요합니다. |
 | `MCP_READER_PASSWORD is not set in this terminal (see Step 3).` | 설정이 전달할 비밀번호가 없습니다. | 3단계에서 비밀번호를 설정한 터미널에서 스크립트를 실행하거나, 계정의 비밀번호로 다시 설정하세요. |
 | `configuration error: missing required environment variable: CUBRID_HOST` | 서버가 설정 없이 시작되었습니다. | `CUBRID_*` 변수는 터미널이 아니라 클라이언트의 `env` 블록에 있어야 합니다. |
-| `health_check: {"ok":false,"error":"DatabaseError"}` | 클라이언트는 서버에 닿았지만 서버가 CUBRID에 연결하지 못했습니다. | 서버의 오류 출력이 원인을 알려 줍니다. `failed to connect to CUBRID broker`(그 호스트와 포트에 아무것도 없음: 실습 환경이 실행 중인가요?), `Failed to connect to database server, 'nosuchdb', ...`(잘못된 데이터베이스 이름), `Incorrect or missing password.`(잘못된 `MCP_READER_PASSWORD`). |
+| `health_check: {"ok":false,"error":"failed to connect to CUBRID (details are in the server's stderr log; see https://cubrid-lab.github.io/cubrid-mcp-server/TROUBLESHOOTING/)"}`, 또는 이 메시지보다 앞선 릴리스에서는 `health_check: {"ok":false,"error":"DatabaseError"}` | 클라이언트는 서버에 닿았지만 서버가 CUBRID에 연결하지 못했습니다. | 서버의 오류 출력이 원인을 알려 줍니다. `failed to connect to CUBRID broker`(그 호스트와 포트에 아무것도 없음: 실습 환경이 실행 중인가요?), `Failed to connect to database server, 'nosuchdb', ...`(잘못된 데이터베이스 이름), `Incorrect or missing password.`(잘못된 `MCP_READER_PASSWORD`). |
 | `Error calling tool 'execute_query': query failed: ProgrammingError` | CUBRID가 문장을 거부했습니다. | 서버의 오류 출력이 `Unknown class "mcp_reader.mcp_quickstart_books"`(소유자를 쓰세요: `dba.mcp_quickstart_books`)나 `SELECT is not authorized on ...`(계정에 그 테이블의 `SELECT` 권한이 없음)라고 알려 줍니다. |
 | `Stopped without changes: the user mcp_reader or the table mcp_quickstart_books already exists.` | 이전 실행이나 다른 사람이 이미 둘 중 하나를 만들었습니다. | 아래의 `cleanup_lab.py`를 실행하세요. 이 안내가 만든 객체만 지웁니다. |
 
