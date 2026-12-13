@@ -186,50 +186,61 @@ Contributors can run reproducible CUBRID integration tests and inspect per-run r
 
 ## [0.5.2] - 2026-10-20
 
-Serial discovery now distinguishes a missing catalog column from a connection failure, so callers can tell when to retry.
+Serial discovery distinguishes a catalog-column rejection from connection failures; setup guidance and regression coverage improve.
 
 ### Fixed
 
-- `list_serials` retries the alternate catalog spelling only for a server rejection. Timeouts and other failures propagate as sanitized errors. A connection reset during the probe invalidates the result; retry the request to probe the new connection. (#357)
+- Retry alternate serial column spelling only on server rejection, propagate sanitized failures and invalidate results if the connection resets [#357](https://github.com/cubrid-lab/cubrid-mcp-server/pull/357) by @yeongseon.
 
 ### Documentation
 
-- English and Korean quick starts walk through a read-only lab with one client. The site identifies its main-branch build and directs users to tagged docs for published versions. (#356, #358, #359)
+- Correct Korean documentation typos and links [#320](https://github.com/cubrid-lab/cubrid-mcp-server/pull/320) by @Enard52 (first contribution 🎉).
+- Add a read-only single-client walkthrough and mark main-branch documentation with its build commit [#356](https://github.com/cubrid-lab/cubrid-mcp-server/pull/356), [#358](https://github.com/cubrid-lab/cubrid-mcp-server/pull/358), [#359](https://github.com/cubrid-lab/cubrid-mcp-server/pull/359) by @yeongseon.
+- Clarify human contributor access and review/release evidence requirements [#322](https://github.com/cubrid-lab/cubrid-mcp-server/pull/322), [#342](https://github.com/cubrid-lab/cubrid-mcp-server/pull/342), [#344](https://github.com/cubrid-lab/cubrid-mcp-server/pull/344), [#360](https://github.com/cubrid-lab/cubrid-mcp-server/pull/360) by @yeongseon.
+
+### CI
+
+- Require traceable review evidence and reject missing reviewer identities or empty review replies [#341](https://github.com/cubrid-lab/cubrid-mcp-server/pull/341), [#347](https://github.com/cubrid-lab/cubrid-mcp-server/pull/347), [#349](https://github.com/cubrid-lab/cubrid-mcp-server/pull/349) by @yeongseon.
+- Run site-notice checks and add offline agent-evaluation fixtures, redaction/cleanup tasks and summaries [#362](https://github.com/cubrid-lab/cubrid-mcp-server/pull/362), [#363](https://github.com/cubrid-lab/cubrid-mcp-server/pull/363), [#364](https://github.com/cubrid-lab/cubrid-mcp-server/pull/364), [#365](https://github.com/cubrid-lab/cubrid-mcp-server/pull/365), [#366](https://github.com/cubrid-lab/cubrid-mcp-server/pull/366) by @yeongseon.
+- Update development and CI dependencies [#370](https://github.com/cubrid-lab/cubrid-mcp-server/pull/370), [#371](https://github.com/cubrid-lab/cubrid-mcp-server/pull/371), [#372](https://github.com/cubrid-lab/cubrid-mcp-server/pull/372) by Dependabot.
 
 ### Tests
 
-- Offline evaluation fixtures cover redaction and trace cleanup. Regression tests cover empty schema results, table filtering, Boolean inputs and named-connection isolation. (#335, #353, #364, #365, #368, #369, #374)
-
-**Contributors:** @Enard52, @yeongseon, @Aaqibhafeezkhan, @thymeed.
-
-**First merged contributions:** @Enard52 (#320), @Aaqibhafeezkhan (#368), @thymeed (#369).
+- Cover empty hierarchy/index results and release extraction errors [#335](https://github.com/cubrid-lab/cubrid-mcp-server/pull/335), [#336](https://github.com/cubrid-lab/cubrid-mcp-server/pull/336), [#337](https://github.com/cubrid-lab/cubrid-mcp-server/pull/337), [#353](https://github.com/cubrid-lab/cubrid-mcp-server/pull/353) by @Enard52.
+- Cover table filters and whitespace in named selectors [#368](https://github.com/cubrid-lab/cubrid-mcp-server/pull/368), [#367](https://github.com/cubrid-lab/cubrid-mcp-server/pull/367) by @Aaqibhafeezkhan (first contribution 🎉).
+- Cover Boolean aliases, invalid values and named-connection isolation [#369](https://github.com/cubrid-lab/cubrid-mcp-server/pull/369), [#374](https://github.com/cubrid-lab/cubrid-mcp-server/pull/374) by @thymeed (first contribution 🎉).
 
 ## [0.5.1] - 2026-10-14
 
-Clients on CUBRID 11.2 and later now receive owner-qualified table names. Read-only checks cover additional statements with side effects.
+Owner-qualified table names are returned on CUBRID 11.2+; read-only SQL checks and result limits are strengthened.
 
 ### Upgrade notes
 
-- Accept `owner.table` in schema and row-count responses. Bare inputs still work when unambiguous or owned by the configured user. CUBRID 10.2 and 11.0 retain their earlier naming behavior. (#307)
-- `execute_query` rejects CALL, EVALUATE, KILL, counter writes and serial advances with the whitelist disabled. Use `execute_write` for supported DML and `CURRENT_VALUE` for serial reads. Use a least-privilege database account. (#302, #304, #305)
+- Accept `owner.table` in schema and row-count responses; bare names still work when unambiguous or owned by the configured user. CUBRID 10.2/11.0 retain earlier naming [#307](https://github.com/cubrid-lab/cubrid-mcp-server/pull/307) by @yeongseon.
+- Reject CALL, EVALUATE, KILL, counter writes and serial advances even with whitelist disabled; use `execute_write` for supported DML and `CURRENT_VALUE` for serial reads [#302](https://github.com/cubrid-lab/cubrid-mcp-server/pull/302), [#304](https://github.com/cubrid-lab/cubrid-mcp-server/pull/304), [#305](https://github.com/cubrid-lab/cubrid-mcp-server/pull/305) by @yeongseon.
 
 ### Removed
 
-- Test-only `AppContext.single()` and `ConnectionRegistry.names` helpers were removed from the package. (#309)
+- Remove test-only AppContext and ConnectionRegistry helpers from production [#309](https://github.com/cubrid-lab/cubrid-mcp-server/pull/309) by @yeongseon.
 
 ### Fixed
 
-- The MCP handshake reports the package version. Audit categories handle leading SQL comments. Query results, including the first row, and execution plans respect the configured character budget. (#283, #288, #306, #308)
+- Report the package version in the MCP handshake and categorize audit statements with leading comments [#283](https://github.com/cubrid-lab/cubrid-mcp-server/pull/283), [#288](https://github.com/cubrid-lab/cubrid-mcp-server/pull/288) by @yeongseon.
+- Cap the first result row and explain plans at the configured character budget [#306](https://github.com/cubrid-lab/cubrid-mcp-server/pull/306), [#308](https://github.com/cubrid-lab/cubrid-mcp-server/pull/308) by @yeongseon.
 
 ### Security
 
-- SQL checks follow CUBRID comment and quote boundaries and reject ambiguous quotes and multiple statements. Use doubled quote characters for embedded quotes. (#302)
+- Respect CUBRID quote/comment boundaries and reject ambiguous quoting and multiple statements; use doubled quotes for embedded quotes and least-privilege accounts [#302](https://github.com/cubrid-lab/cubrid-mcp-server/pull/302) by @yeongseon.
 
 ### Documentation
 
-- Tool response examples and the README demo now show real MCP calls. (#285, #287)
+- Add per-tool JSON examples, record the demo from real MCP calls and refresh Korean README and project guidance [#285](https://github.com/cubrid-lab/cubrid-mcp-server/pull/285), [#287](https://github.com/cubrid-lab/cubrid-mcp-server/pull/287), [#289](https://github.com/cubrid-lab/cubrid-mcp-server/pull/289), [#293](https://github.com/cubrid-lab/cubrid-mcp-server/pull/293), [#316](https://github.com/cubrid-lab/cubrid-mcp-server/pull/316) by @yeongseon.
+- Document release recovery when a candidate has no tag [#323](https://github.com/cubrid-lab/cubrid-mcp-server/pull/323) by @yeongseon.
 
-**Contributors:** @yeongseon.
+### CI
+
+- Restore the publisher workflow filename [#282](https://github.com/cubrid-lab/cubrid-mcp-server/pull/282) by @yeongseon.
+- Update development and CI dependencies [#312](https://github.com/cubrid-lab/cubrid-mcp-server/pull/312), [#313](https://github.com/cubrid-lab/cubrid-mcp-server/pull/313), [#314](https://github.com/cubrid-lab/cubrid-mcp-server/pull/314), [#315](https://github.com/cubrid-lab/cubrid-mcp-server/pull/315) by Dependabot.
 
 ## [0.5.0] - 2026-10-12
 
