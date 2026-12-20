@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **audit:** `INSERT INTO <table>` and `UPDATE <table> SET ...` now record their target table in the audit record's `identifiers` field (#676). Only names after `FROM` and `JOIN` were extracted, so a plain `INSERT ... VALUES` or `UPDATE ... SET` was recorded with an empty `identifiers` list, and an `INSERT ... SELECT` named only the tables it read. The name after the `INTO` of `INSERT`, `REPLACE` or `MERGE`, and after an `UPDATE` that starts the statement or follows its `WITH` clause, is now extracted with the same strict identifier regex. `INTO` elsewhere (`SELECT ... INTO v`, `FETCH ... INTO v`) and `UPDATE` later in a statement (`ON DUPLICATE KEY UPDATE n = n + 1`, `FOR UPDATE OF t`, `ON UPDATE CASCADE`) add nothing. A literal or a quoted name that is not extracted no longer lets the next word stand in for the table, so ``UPDATE `orders` SET ...`` records nothing rather than taking `SET` for the table, and `SELECT * FROM [orders] WHERE ...` no longer records `WHERE`. Literals and comments are still blanked before extraction, so no value or raw SQL text is logged. The audit field tables in `README.md`, `docs/README.ko.md`, `docs/SECURITY_MODEL.md` and `docs/ko/SECURITY_MODEL.md` say so.
+
 ### Documentation
 
 - **Tool-choice guide no longer promises that its tools only read** — the "Which tool to use first" paragraph in `docs/TOOLS.md` and `docs/ko/TOOLS.md` said every listed tool only reads from the database. It now says the tools are intended for reads, that a least-privilege, read-only database account is the primary control and that the SQL keyword check is a guardrail, not a security boundary. It also notes that a `SELECT`-only grant does not stop `INCR`, `DECR` or serial advances, which the server rejects, and links to the Security Model as the rest of the reference already does. Documentation only; tools and checks are unchanged. Follow-up to [#649](https://github.com/cubrid-lab/cubrid-mcp-server/pull/649).

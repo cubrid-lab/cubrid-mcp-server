@@ -40,8 +40,14 @@ _AUDIT_LOGGER_NAME = "cubrid_mcp_server.audit"
 # schema-qualified (``schema.table``). Deliberately conservative — anything that
 # does not match this shape is dropped rather than risk echoing a literal.
 _IDENTIFIER = r'(?:"[A-Za-z_][A-Za-z0-9_]*"|[A-Za-z_][A-Za-z0-9_]*)'
+# A table name follows FROM or JOIN, the INTO of INSERT, REPLACE or MERGE, or an
+# UPDATE that starts the statement or comes right after its WITH clause (after the
+# closing parenthesis). Elsewhere INTO is followed by a variable (SELECT ... INTO
+# v, FETCH ... INTO v) and UPDATE by a column (ON DUPLICATE KEY UPDATE n = 1), by
+# OF (FOR UPDATE OF t) or by a keyword (ON UPDATE CASCADE).
 _TABLE_REF = re.compile(
-    rf"\b(?:FROM|JOIN)\s+({_IDENTIFIER}(?:\.{_IDENTIFIER})?)",
+    rf"(?:(?:\A|\))\s*UPDATE|\b(?:FROM|JOIN)|\b(?:INSERT|REPLACE|MERGE)\s+INTO)\s+"
+    rf"({_IDENTIFIER}(?:\.{_IDENTIFIER})?)",
     re.IGNORECASE,
 )
 _LEADING_WORD = re.compile(r"[A-Za-z]+")
@@ -50,6 +56,11 @@ _LEADING_WORD = re.compile(r"[A-Za-z]+")
 # (a string literal, or a quoted name that could be a literal when the server
 # runs with ``ansi_quotes=no``) is noise.
 _STRICT_QUOTED_IDENTIFIER = re.compile(r'"[A-Za-z_][A-Za-z0-9_]*"')
+
+# Fills a literal or a quoted name that is not kept when identifiers are
+# extracted. No pattern matches it, so the word after a dropped name is never
+# taken for the table (``UPDATE `orders` SET ...`` must not record ``SET``).
+_DROPPED = "\x00"
 
 
 def _strip_noise(sql: str) -> str:
@@ -66,15 +77,29 @@ def _strip_noise(sql: str) -> str:
     ``'JOIN secret'`` or ``-- JOIN secret`` can never echo an identifier, and a
     leading comment cannot hide or replace the category.
     """
-    noise = [False] * len(sql)
+    return _fill_noise(sql, quoted_fill=" ")
+
+
+def _fill_noise(sql: str, *, quoted_fill: str) -> str:
+    """Blank what :func:`_strip_noise` blanks, choosing the fill for literals.
+
+    A comment becomes spaces, since it separates words the way whitespace does. A
+    literal or a quoted name that is not kept becomes ``quoted_fill``: spaces for
+    :func:`_strip_noise`, :data:`_DROPPED` for identifier extraction. Text that is
+    a literal under either reading gets ``quoted_fill`` even where the other
+    reading sees a comment.
+    """
+    fill: list[str | None] = [None] * len(sql)
     for backslash_escapes in (False, True):
         start = 0
         for kind, text in lex_sql(sql, backslash_escapes=backslash_escapes):
             end = start + len(text)
-            if kind != "code" and not _STRICT_QUOTED_IDENTIFIER.fullmatch(text):
-                noise[start:end] = [True] * len(text)
+            if kind == "comment":
+                fill[start:end] = [f or " " for f in fill[start:end]]
+            elif kind != "code" and not _STRICT_QUOTED_IDENTIFIER.fullmatch(text):
+                fill[start:end] = [quoted_fill] * len(text)
             start = end
-    return "".join(" " if blank else ch for ch, blank in zip(sql, noise))
+    return "".join(ch if f is None else f for ch, f in zip(sql, fill))
 
 
 def _category(sql: str | None) -> str | None:
@@ -92,16 +117,19 @@ def _category(sql: str | None) -> str | None:
 
 
 def _identifiers(sql: str | None) -> list[str]:
-    """Extract table identifiers following ``FROM``/``JOIN`` via a strict regex.
+    """Extract table identifiers via a strict regex: the names after ``FROM`` and
+    ``JOIN``, after the ``INTO`` of ``INSERT``, ``REPLACE`` and ``MERGE``, and
+    after an ``UPDATE`` that starts the statement or follows its ``WITH`` clause.
 
     Anything not matching :data:`_IDENTIFIER` is ignored, so values, quoted
-    string literals, and expressions are never surfaced. Order-preserving and
-    de-duplicated.
+    string literals, and expressions are never surfaced. A quoted name that is
+    not kept is dropped together with its place, so the word after it is not
+    read as the table. Order-preserving and de-duplicated.
     """
     if not sql:
         return []
     seen: dict[str, None] = {}
-    for raw in _TABLE_REF.findall(_strip_noise(sql)):
+    for raw in _TABLE_REF.findall(_fill_noise(sql, quoted_fill=_DROPPED)):
         name = raw.replace('"', "")
         if name not in seen:
             seen[name] = None

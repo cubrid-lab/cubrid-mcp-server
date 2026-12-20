@@ -50,6 +50,17 @@ class FakeDatabase:
         return self._rows, False
 
 
+class FakeWriteDatabase:
+    """Minimal Database stand-in for ``execute_write``: one affected row."""
+
+    def __init__(self) -> None:
+        self.writes: list[str] = []
+
+    def execute_write(self, sql: str, params: tuple[Any, ...] | None = None) -> int:
+        self.writes.append(sql)
+        return 1
+
+
 def _records(buf: io.StringIO) -> list[dict[str, Any]]:
     return [json.loads(line) for line in buf.getvalue().splitlines() if line.strip()]
 
@@ -173,6 +184,104 @@ def test_identifiers_ignore_double_quoted_text_that_is_not_a_name() -> None:
     assert _identifiers("SELECT * FROM real WHERE x = `JOIN hidden`") == ["real"]
 
 
+@pytest.mark.parametrize(
+    ("sql", "expected"),
+    [
+        ("INSERT INTO orders (id) VALUES (1)", ["orders"]),
+        ("insert into app.orders values (1)", ["app.orders"]),
+        ('INSERT INTO "Orders" VALUES (1)', ["Orders"]),
+        ("UPDATE orders SET status = 1 WHERE id = 1", ["orders"]),
+        ("update app.orders set status = 1", ["app.orders"]),
+        ("-- note\n/* hint */ UPDATE orders SET a = 1", ["orders"]),
+        ("UPDATE /*+ USE_IDX(orders i) */ orders SET a = 1", ["orders"]),
+        ("INSERT /*+ hint */ INTO orders VALUES (1)", ["orders"]),
+        ("REPLACE INTO orders VALUES (1)", ["orders"]),
+        (
+            "MERGE INTO orders o USING (SELECT 1 AS id) s ON (o.id = s.id) "
+            "WHEN MATCHED THEN UPDATE SET o.n = 1",
+            ["orders"],
+        ),
+        # The target table comes first, then the tables the statement reads.
+        (
+            "INSERT INTO archive SELECT * FROM orders o JOIN customers c ON o.cid = c.id",
+            ["archive", "orders", "customers"],
+        ),
+        (
+            "UPDATE orders o INNER JOIN customers c ON o.cid = c.id SET o.x = 1",
+            ["orders", "customers"],
+        ),
+        # An UPDATE right after its WITH clause, as in the CUBRID manual's CTE example.
+        (
+            "WITH th AS (SELECT SUM(sales_n) AS threshold FROM green_products) "
+            "UPDATE green_products gp JOIN th ON 1 = 1 SET price = price + 1",
+            ["green_products", "th"],
+        ),
+        ("WITH x AS (SELECT 1 AS n) UPDATE orders SET n = 1", ["orders"]),
+    ],
+)
+def test_identifiers_record_insert_and_update_targets(sql: str, expected: list[str]) -> None:
+    # INSERT INTO <table> and UPDATE <table> SET ... name the table they write, so
+    # the audit record of a write says which table it changed (#676). REPLACE and
+    # MERGE name theirs after INTO too.
+    assert _identifiers(sql) == expected
+
+
+@pytest.mark.parametrize(
+    ("sql", "expected"),
+    [
+        # Only an UPDATE that starts the statement (or its WITH clause's final
+        # query) names a table. A later UPDATE is followed by a column, OF or a
+        # keyword, none of which is a table.
+        ("INSERT INTO orders (id, n) VALUES (1, 1) ON DUPLICATE KEY UPDATE n = n + 1", ["orders"]),
+        # A line break before that UPDATE does not make it the start of a statement.
+        (
+            "INSERT INTO orders (id, n) VALUES (1, 1) ON DUPLICATE KEY\n    UPDATE n = n + 1",
+            ["orders"],
+        ),
+        ("SELECT * FROM orders WHERE id = 1 FOR UPDATE OF orders", ["orders"]),
+        ("GRANT SELECT, UPDATE ON orders TO reporter", []),
+        (
+            "ALTER TABLE orders ADD FOREIGN KEY (cid) REFERENCES customers (id) ON UPDATE CASCADE",
+            [],
+        ),
+        # Outside INSERT, REPLACE and MERGE, INTO is followed by a variable.
+        ("SELECT name INTO v FROM orders WHERE id = 1", ["orders"]),
+        ("FETCH order_cursor INTO v", []),
+    ],
+)
+def test_identifiers_skip_into_and_update_that_name_no_table(sql: str, expected: list[str]) -> None:
+    assert _identifiers(sql) == expected
+
+
+@pytest.mark.parametrize(
+    ("sql", "expected"),
+    [
+        # A bracket, backtick or non-strict double-quoted name is not kept, and the
+        # word after it must not be taken for the table in its place.
+        ("UPDATE `orders` SET a = 1", []),
+        ("UPDATE [orders] SET a = 1", []),
+        ("INSERT INTO `orders` VALUES (1)", []),
+        ('INSERT INTO "low cost" VALUES (1)', []),
+        ("SELECT * FROM [orders] WHERE a = 1", []),
+        ("SELECT * FROM `orders` o JOIN customers c ON o.cid = c.id", ["customers"]),
+    ],
+)
+def test_identifiers_drop_a_quoted_name_without_taking_the_next_word(
+    sql: str, expected: list[str]
+) -> None:
+    assert _identifiers(sql) == expected
+
+
+def test_identifiers_ignore_into_and_update_inside_literals_and_comments() -> None:
+    # An INTO or UPDATE inside a literal or comment never echoes the text after it.
+    assert _identifiers(f"UPDATE orders SET note = 'INTO {_SECRET}'") == ["orders"]
+    assert _identifiers(f"SELECT * FROM real WHERE x = 'INTO {_SECRET}'") == ["real"]
+    assert _identifiers(f"SELECT * FROM real /* INTO {_SECRET} */") == ["real"]
+    assert _identifiers(f"INSERT INTO t VALUES ('INTO {_SECRET}") == ["t"]
+    assert _identifiers("/* UPDATE hidden SET a = 1 */ SELECT 1") == []
+    assert _identifiers("-- UPDATE hidden SET a = 1\nSELECT 1") == []
+
+
 # --------------------------------------------------------------------------- #
 # AuditLogger behaviour
 # --------------------------------------------------------------------------- #
@@ -289,6 +398,40 @@ def test_execute_query_audits_without_stdout(
     records = _records(buf)
     assert len(records) == 1
     assert records[0]["tool"] == "execute_query"
+    assert records[0]["identifiers"] == ["accounts"]
+    assert _SECRET not in buf.getvalue()
+
+
+@pytest.mark.parametrize(
+    ("sql", "category"),
+    [
+        (f"INSERT INTO accounts (token) VALUES ('{_SECRET}')", "INSERT"),
+        (f"UPDATE accounts SET token = '{_SECRET}' WHERE id = 1", "UPDATE"),
+    ],
+)
+def test_execute_write_audit_record_names_the_target_table(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    sql: str,
+    category: str,
+) -> None:
+    buf = io.StringIO()
+    config = replace(_BASE_CONFIG, audit_log=True, write_enabled=True)
+    fake = FakeWriteDatabase()
+    monkeypatch.setattr(
+        server,
+        "_context",
+        single_context(config=config, database=fake, audit=AuditLogger(True, stream=buf)),
+    )
+
+    assert server.execute_write(sql) == {"affected_rows": 1}
+    assert fake.writes == [sql]
+    assert capsys.readouterr().out == ""
+
+    records = _records(buf)
+    assert len(records) == 1
+    assert records[0]["tool"] == "execute_write"
+    assert records[0]["category"] == category
     assert records[0]["identifiers"] == ["accounts"]
     assert _SECRET not in buf.getvalue()
 
