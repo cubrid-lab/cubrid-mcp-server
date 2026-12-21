@@ -256,6 +256,32 @@ def test_identifiers_skip_into_and_update_that_name_no_table(sql: str, expected:
 @pytest.mark.parametrize(
     ("sql", "expected"),
     [
+        # UPDATE STATISTICS ON refreshes optimizer statistics: STATISTICS is part of
+        # the statement there, not a table, so it is never recorded.
+        ("UPDATE STATISTICS ON orders", []),
+        ("update statistics on app.orders, customers with fullscan", []),
+        ("UPDATE STATISTICS ON ALL CLASSES", []),
+        ("UPDATE STATISTICS ON CATALOG CLASSES WITH FULLSCAN", []),
+        ("UPDATE /* refresh */ STATISTICS\n  ON orders", []),
+        ("WITH c AS (SELECT 1) UPDATE STATISTICS ON orders", []),
+        # A table or schema named statistics is still recorded, bare or double-quoted
+        # (CUBRID reserves STATISTICS, so a real one is written quoted).
+        ("UPDATE statistics SET n = 1", ["statistics"]),
+        ("UPDATE statistics s SET s.n = 1 WHERE s.id = 1", ["statistics"]),
+        ('UPDATE "statistics" SET n = 1', ["statistics"]),
+        ("UPDATE statistics.orders SET n = 1", ["statistics.orders"]),
+        ('UPDATE "statistics".orders SET n = 1', ["statistics.orders"]),
+    ],
+)
+def test_identifiers_skip_update_statistics_but_keep_a_table_named_statistics(
+    sql: str, expected: list[str]
+) -> None:
+    assert _identifiers(sql) == expected
+
+
+@pytest.mark.parametrize(
+    ("sql", "expected"),
+    [
         # A bracket, backtick or non-strict double-quoted name is not kept, and the
         # word after it must not be taken for the table in its place.
         ("UPDATE `orders` SET a = 1", []),

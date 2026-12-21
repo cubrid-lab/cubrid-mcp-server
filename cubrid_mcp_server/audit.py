@@ -44,9 +44,13 @@ _IDENTIFIER = r'(?:"[A-Za-z_][A-Za-z0-9_]*"|[A-Za-z_][A-Za-z0-9_]*)'
 # UPDATE that starts the statement or comes right after its WITH clause (after the
 # closing parenthesis). Elsewhere INTO is followed by a variable (SELECT ... INTO
 # v, FETCH ... INTO v) and UPDATE by a column (ON DUPLICATE KEY UPDATE n = 1), by
-# OF (FOR UPDATE OF t) or by a keyword (ON UPDATE CASCADE).
+# OF (FOR UPDATE OF t) or by a keyword (ON UPDATE CASCADE). In UPDATE STATISTICS
+# ON t, STATISTICS is part of the statement, not a table. A table named statistics
+# is still kept, double-quoted as CUBRID requires for the reserved word (UPDATE
+# "statistics" SET ...) or bare, since ON never follows the table name there.
 _TABLE_REF = re.compile(
-    rf"(?:(?:\A|\))\s*UPDATE|\b(?:FROM|JOIN)|\b(?:INSERT|REPLACE|MERGE)\s+INTO)\s+"
+    rf"(?:(?:\A|\))\s*UPDATE(?!\s+STATISTICS\s+ON\b)"
+    rf"|\b(?:FROM|JOIN)|\b(?:INSERT|REPLACE|MERGE)\s+INTO)\s+"
     rf"({_IDENTIFIER}(?:\.{_IDENTIFIER})?)",
     re.IGNORECASE,
 )
@@ -119,7 +123,8 @@ def _category(sql: str | None) -> str | None:
 def _identifiers(sql: str | None) -> list[str]:
     """Extract table identifiers via a strict regex: the names after ``FROM`` and
     ``JOIN``, after the ``INTO`` of ``INSERT``, ``REPLACE`` and ``MERGE``, and
-    after an ``UPDATE`` that starts the statement or follows its ``WITH`` clause.
+    after an ``UPDATE`` that starts the statement or follows its ``WITH`` clause
+    (the ``STATISTICS`` of ``UPDATE STATISTICS ON`` is not a table).
 
     Anything not matching :data:`_IDENTIFIER` is ignored, so values, quoted
     string literals, and expressions are never surfaced. A quoted name that is
