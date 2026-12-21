@@ -40,6 +40,14 @@ _AUDIT_LOGGER_NAME = "cubrid_mcp_server.audit"
 # schema-qualified (``schema.table``). Deliberately conservative — anything that
 # does not match this shape is dropped rather than risk echoing a literal.
 _IDENTIFIER = r'(?:"[A-Za-z_][A-Za-z0-9_]*"|[A-Za-z_][A-Za-z0-9_]*)'
+# Only a whole name is kept, never a cut-short one. A dot after the name, even past
+# whitespace or a comment, means a qualified name goes on (app.`orders`, whose quoted
+# table part is not kept, or app . orders). After a bare name, so does an ASCII
+# letter, digit, _ or # (orders#archive is one CUBRID name), any character outside
+# ASCII, which CUBRID also reads as part of a name, or $, which CUBRID rejects in a
+# name. A double-quoted name ends at its closing quote ("orders"o is the table
+# orders with the alias o).
+_NAME_END = r'(?!\s*\.)(?:(?<=")|(?![A-Za-z0-9_$#]|[^\x00-\x7f]))'
 # A table name follows FROM or JOIN, the INTO of INSERT, REPLACE or MERGE, or an
 # UPDATE that starts the statement or comes right after its WITH clause (after the
 # closing parenthesis). Elsewhere INTO is followed by a variable (SELECT ... INTO
@@ -51,7 +59,7 @@ _IDENTIFIER = r'(?:"[A-Za-z_][A-Za-z0-9_]*"|[A-Za-z_][A-Za-z0-9_]*)'
 _TABLE_REF = re.compile(
     rf"(?:(?:\A|\))\s*UPDATE(?!\s+STATISTICS\s+ON\b)"
     rf"|\b(?:FROM|JOIN)|\b(?:INSERT|REPLACE|MERGE)\s+INTO)\s+"
-    rf"({_IDENTIFIER}(?:\.{_IDENTIFIER})?)",
+    rf"({_IDENTIFIER}(?:\.{_IDENTIFIER})?){_NAME_END}",
     re.IGNORECASE,
 )
 _LEADING_WORD = re.compile(r"[A-Za-z]+")
@@ -129,7 +137,9 @@ def _identifiers(sql: str | None) -> list[str]:
     Anything not matching :data:`_IDENTIFIER` is ignored, so values, quoted
     string literals, and expressions are never surfaced. A quoted name that is
     not kept is dropped together with its place, so the word after it is not
-    read as the table. Order-preserving and de-duplicated.
+    read as the table, and a name that goes on past what the regex accepts
+    (``orders#archive``, ``app.[orders]``) is dropped whole rather than cut
+    short. Order-preserving and de-duplicated.
     """
     if not sql:
         return []

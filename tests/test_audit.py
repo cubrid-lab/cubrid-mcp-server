@@ -298,6 +298,51 @@ def test_identifiers_drop_a_quoted_name_without_taking_the_next_word(
     assert _identifiers(sql) == expected
 
 
+@pytest.mark.parametrize(
+    ("sql", "expected"),
+    [
+        # A name that goes on past the strict regex is dropped, not cut short:
+        # orders#archive, orders_주문 and orders€x are whole CUBRID names, and so is
+        # a name with a no-break space in it (CUBRID rejects $).
+        ("UPDATE orders#archive SET n = 1", []),
+        ("INSERT INTO orders#archive VALUES (1)", []),
+        ("SELECT * FROM orders#archive", []),
+        ("SELECT * FROM a JOIN orders#archive b ON a.id = b.id", ["a"]),
+        ("UPDATE orders_주문 SET n = 1", []),
+        ("UPDATE orders€x SET n = 1", []),
+        ("SELECT * FROM orders\u00a0x", []),
+        ("UPDATE orders$x SET n = 1", []),
+        ('UPDATE "app".orders#archive SET n = 1', []),
+        # A schema whose table part is not kept is not recorded as the table, and
+        # neither is one that whitespace or a comment parts from its dot.
+        ("UPDATE app.`orders` SET n = 1", []),
+        ("INSERT INTO app.[orders] VALUES (1)", []),
+        ('UPDATE "app".`orders` SET n = 1', []),
+        ("SELECT * FROM app.`orders` WHERE n = 1", []),
+        ('UPDATE dba . "orders" SET n = 1', []),
+        ("UPDATE dba\n.orders SET n = 1", []),
+        ('SELECT * FROM "dba"/* c */."orders"', []),
+        # A whole name is kept whatever comes right after it: a parenthesis, a
+        # comment, the @server of a dblink table or an alias with no space before it.
+        ("UPDATE app.orders SET n = 1", ["app.orders"]),
+        ("INSERT INTO orders(id) VALUES (1)", ["orders"]),
+        ("UPDATE orders/* note */SET n = 1", ["orders"]),
+        ("SELECT * FROM orders@srv", ["orders"]),
+        ('SELECT * FROM orders"o"', ["orders"]),
+        ("SELECT * FROM orders[o]", ["orders"]),
+        # A double-quoted name ends at its closing quote.
+        ('UPDATE "orders"o SET o.n = 1', ["orders"]),
+        ('SELECT * FROM "orders"#x', ["orders"]),
+        ('SELECT * FROM "orders"€x', ["orders"]),
+        ('UPDATE app."orders"o SET o.n = 1', ["app.orders"]),
+    ],
+)
+def test_identifiers_keep_only_a_whole_name(sql: str, expected: list[str]) -> None:
+    # Recording orders for orders#archive, or the schema app for app.`orders`, would
+    # name a table the statement never touched.
+    assert _identifiers(sql) == expected
+
+
 def test_identifiers_ignore_into_and_update_inside_literals_and_comments() -> None:
     # An INTO or UPDATE inside a literal or comment never echoes the text after it.
     assert _identifiers(f"UPDATE orders SET note = 'INTO {_SECRET}'") == ["orders"]
