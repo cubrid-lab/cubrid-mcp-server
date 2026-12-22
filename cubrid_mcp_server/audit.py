@@ -54,11 +54,11 @@ _NAME_END = r'(?!\s*\.)(?:(?<=")|(?![A-Za-z0-9_$#]|[^\x00-\x7f]))'
 # v, FETCH ... INTO v) and UPDATE by a column (ON DUPLICATE KEY UPDATE n = 1), by
 # OF (FOR UPDATE OF t) or by a keyword (ON UPDATE CASCADE). In UPDATE STATISTICS
 # ON t, STATISTICS is part of the statement, not a table. A table named statistics
-# is still kept, double-quoted as CUBRID requires for the reserved word (UPDATE
-# "statistics" SET ...) or bare, since ON never follows the table name there.
+# is still kept (UPDATE app.statistics SET ...), since ON never follows the table
+# name there. The first group is set when the name is the table being written.
 _TABLE_REF = re.compile(
-    rf"(?:(?:\A|\))\s*UPDATE(?!\s+STATISTICS\s+ON\b)"
-    rf"|\b(?:FROM|JOIN)|\b(?:INSERT|REPLACE|MERGE)\s+INTO)\s+"
+    rf"(?:\b(?:FROM|JOIN)|((?:\A|\))\s*UPDATE(?!\s+STATISTICS\s+ON\b)"
+    rf"|\b(?:INSERT|REPLACE|MERGE)\s+INTO))\s+"
     rf"({_IDENTIFIER}(?:\.{_IDENTIFIER})?){_NAME_END}",
     re.IGNORECASE,
 )
@@ -135,16 +135,21 @@ def _identifiers(sql: str | None) -> list[str]:
     (the ``STATISTICS`` of ``UPDATE STATISTICS ON`` is not a table).
 
     Anything not matching :data:`_IDENTIFIER` is ignored, so values, quoted
-    string literals, and expressions are never surfaced. A quoted name that is
-    not kept is dropped together with its place, so the word after it is not
-    read as the table, and a name that goes on past what the regex accepts
-    (``orders#archive``, ``app.[orders]``) is dropped whole rather than cut
-    short. Order-preserving and de-duplicated.
+    string literals, and expressions are never surfaced. After ``INTO`` and
+    ``UPDATE`` a double-quoted name is ignored too: it is a string literal when
+    the server runs with ``ansi_quotes=no``, and a rejected statement is recorded
+    as well. A quoted name that is not kept is dropped together with its place, so
+    the word after it is not read as the table, and a name that goes on past what
+    the regex accepts (``orders#archive``, ``app.[orders]``) is dropped whole
+    rather than cut short. Order-preserving and de-duplicated.
     """
     if not sql:
         return []
     seen: dict[str, None] = {}
-    for raw in _TABLE_REF.findall(_fill_noise(sql, quoted_fill=_DROPPED)):
+    for target, raw in _TABLE_REF.findall(_fill_noise(sql, quoted_fill=_DROPPED)):
+        if target and '"' in raw:
+            # A string literal with ansi_quotes=no, even where a table name belongs.
+            continue
         name = raw.replace('"', "")
         if name not in seen:
             seen[name] = None

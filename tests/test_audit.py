@@ -19,9 +19,13 @@ from cubrid_mcp_server import server
 from cubrid_mcp_server.audit import AuditLogger, _AUDIT_LOGGER_NAME, _category, _identifiers
 from cubrid_mcp_server.config import Config, ConnectionRegistry
 from cubrid_mcp_server.context import AppContext
+from cubrid_mcp_server.database import DatabaseError
+from cubrid_mcp_server.safety import UnsafeSQLError
 from tests.helpers import single_context
 
 _SECRET = "p@ssw0rd-should-never-appear"
+# A secret with the shape of a name, so only its quotes tell it from a table.
+_NAME_SHAPED_SECRET = "hunter2_should_never_appear"
 
 _BASE_CONFIG = Config(
     host="h",
@@ -51,13 +55,18 @@ class FakeDatabase:
 
 
 class FakeWriteDatabase:
-    """Minimal Database stand-in for ``execute_write``: one affected row."""
+    """Minimal Database stand-in for ``execute_write``: one affected row, or
+    ``error`` when the server is to reject the statement.
+    """
 
-    def __init__(self) -> None:
+    def __init__(self, error: DatabaseError | None = None) -> None:
         self.writes: list[str] = []
+        self._error = error
 
     def execute_write(self, sql: str, params: tuple[Any, ...] | None = None) -> int:
         self.writes.append(sql)
+        if self._error is not None:
+            raise self._error
         return 1
 
 
@@ -189,7 +198,6 @@ def test_identifiers_ignore_double_quoted_text_that_is_not_a_name() -> None:
     [
         ("INSERT INTO orders (id) VALUES (1)", ["orders"]),
         ("insert into app.orders values (1)", ["app.orders"]),
-        ('INSERT INTO "Orders" VALUES (1)', ["Orders"]),
         ("UPDATE orders SET status = 1 WHERE id = 1", ["orders"]),
         ("update app.orders set status = 1", ["app.orders"]),
         ("-- note\n/* hint */ UPDATE orders SET a = 1", ["orders"]),
@@ -264,18 +272,52 @@ def test_identifiers_skip_into_and_update_that_name_no_table(sql: str, expected:
         ("UPDATE STATISTICS ON CATALOG CLASSES WITH FULLSCAN", []),
         ("UPDATE /* refresh */ STATISTICS\n  ON orders", []),
         ("WITH c AS (SELECT 1) UPDATE STATISTICS ON orders", []),
-        # A table or schema named statistics is still recorded, bare or double-quoted
-        # (CUBRID reserves STATISTICS, so a real one is written quoted).
+        # A table or schema named statistics is still recorded. CUBRID reserves the
+        # word, so an unquoted table of that name is written after its schema.
+        ("UPDATE app.statistics SET n = 1", ["app.statistics"]),
         ("UPDATE statistics SET n = 1", ["statistics"]),
         ("UPDATE statistics s SET s.n = 1 WHERE s.id = 1", ["statistics"]),
-        ('UPDATE "statistics" SET n = 1', ["statistics"]),
         ("UPDATE statistics.orders SET n = 1", ["statistics.orders"]),
-        ('UPDATE "statistics".orders SET n = 1', ["statistics.orders"]),
     ],
 )
 def test_identifiers_skip_update_statistics_but_keep_a_table_named_statistics(
     sql: str, expected: list[str]
 ) -> None:
+    assert _identifiers(sql) == expected
+
+
+@pytest.mark.parametrize(
+    ("sql", "expected"),
+    [
+        # The whole name, the schema or the table part, for each keyword.
+        (f'UPDATE "{_NAME_SHAPED_SECRET}" SET n = 1', []),
+        (f'UPDATE "{_NAME_SHAPED_SECRET}".orders SET n = 1', []),
+        (f'UPDATE app."{_NAME_SHAPED_SECRET}" SET n = 1', []),
+        (f'UPDATE "{_NAME_SHAPED_SECRET}"o SET o.n = 1', []),
+        (f'WITH c AS (SELECT 1 AS n) UPDATE "{_NAME_SHAPED_SECRET}" SET n = 1', []),
+        (f'INSERT INTO "{_NAME_SHAPED_SECRET}" VALUES (1)', []),
+        (f'INSERT INTO "{_NAME_SHAPED_SECRET}".orders VALUES (1)', []),
+        (f'INSERT INTO app."{_NAME_SHAPED_SECRET}"(id) VALUES (1)', []),
+        (f'REPLACE INTO "{_NAME_SHAPED_SECRET}" VALUES (1)', []),
+        (
+            f'MERGE INTO "{_NAME_SHAPED_SECRET}" o USING (SELECT 1 AS id) s ON (o.id = s.id) '
+            "WHEN MATCHED THEN UPDATE SET o.n = 1",
+            [],
+        ),
+        # The name is dropped whole: its last part is not read as a JOIN.
+        (f'UPDATE "app".join "{_NAME_SHAPED_SECRET}" SET n = 1', []),
+        # The rest of the statement is read as before, and a bare name is kept when
+        # only its alias is quoted.
+        (f'INSERT INTO "{_NAME_SHAPED_SECRET}" SELECT * FROM orders', ["orders"]),
+        (f'UPDATE "{_NAME_SHAPED_SECRET}" o JOIN items i ON o.id = i.id SET o.n = 1', ["items"]),
+        (f'UPDATE orders "{_NAME_SHAPED_SECRET}" SET n = 1', ["orders"]),
+    ],
+)
+def test_identifiers_skip_a_double_quoted_insert_or_update_target(
+    sql: str, expected: list[str]
+) -> None:
+    # With ansi_quotes=no a double-quoted token is a string literal, even where the
+    # statement needs a table name, so it is never recorded as the written table.
     assert _identifiers(sql) == expected
 
 
@@ -312,12 +354,12 @@ def test_identifiers_drop_a_quoted_name_without_taking_the_next_word(
         ("UPDATE orders€x SET n = 1", []),
         ("SELECT * FROM orders\u00a0x", []),
         ("UPDATE orders$x SET n = 1", []),
-        ('UPDATE "app".orders#archive SET n = 1', []),
+        ('SELECT * FROM "app".orders#archive', []),
         # A schema whose table part is not kept is not recorded as the table, and
         # neither is one that whitespace or a comment parts from its dot.
         ("UPDATE app.`orders` SET n = 1", []),
         ("INSERT INTO app.[orders] VALUES (1)", []),
-        ('UPDATE "app".`orders` SET n = 1', []),
+        ('SELECT * FROM "app".`orders` WHERE n = 1', []),
         ("SELECT * FROM app.`orders` WHERE n = 1", []),
         ('UPDATE dba . "orders" SET n = 1', []),
         ("UPDATE dba\n.orders SET n = 1", []),
@@ -331,10 +373,10 @@ def test_identifiers_drop_a_quoted_name_without_taking_the_next_word(
         ('SELECT * FROM orders"o"', ["orders"]),
         ("SELECT * FROM orders[o]", ["orders"]),
         # A double-quoted name ends at its closing quote.
-        ('UPDATE "orders"o SET o.n = 1', ["orders"]),
+        ('SELECT * FROM "orders"o', ["orders"]),
         ('SELECT * FROM "orders"#x', ["orders"]),
         ('SELECT * FROM "orders"€x', ["orders"]),
-        ('UPDATE app."orders"o SET o.n = 1', ["app.orders"]),
+        ('SELECT * FROM app."orders"o', ["app.orders"]),
     ],
 )
 def test_identifiers_keep_only_a_whole_name(sql: str, expected: list[str]) -> None:
@@ -505,6 +547,50 @@ def test_execute_write_audit_record_names_the_target_table(
     assert records[0]["category"] == category
     assert records[0]["identifiers"] == ["accounts"]
     assert _SECRET not in buf.getvalue()
+
+
+@pytest.mark.parametrize(
+    ("tool", "sql", "error_type"),
+    [
+        # Allowed by the write guard, which reads only the leading keyword, and then
+        # rejected by the server.
+        ("execute_write", f'UPDATE "{_NAME_SHAPED_SECRET}" SET n = 1', "DatabaseError"),
+        ("execute_write", f'INSERT INTO "{_NAME_SHAPED_SECRET}" VALUES (1)', "DatabaseError"),
+        # Rejected before it reaches the server.
+        ("execute_write", f'UPDATE "{_NAME_SHAPED_SECRET}" SET n = 1; COMMIT', "UnsafeSQLError"),
+        ("execute_query", f'UPDATE "{_NAME_SHAPED_SECRET}" SET n = 1', "UnsafeSQLError"),
+    ],
+)
+def test_error_record_never_names_a_double_quoted_target(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    tool: str,
+    sql: str,
+    error_type: str,
+) -> None:
+    # Tracking starts before the statement is checked or run, so a rejected one is
+    # recorded too. With ansi_quotes=no its double-quoted target is a string
+    # literal, which the record must not repeat.
+    buf = io.StringIO()
+    config = replace(_BASE_CONFIG, audit_log=True, write_enabled=True)
+    fake = FakeWriteDatabase(error=DatabaseError("write failed: ProgrammingError"))
+    monkeypatch.setattr(
+        server,
+        "_context",
+        single_context(config=config, database=fake, audit=AuditLogger(True, stream=buf)),
+    )
+
+    with pytest.raises((DatabaseError, UnsafeSQLError)):
+        getattr(server, tool)(sql)
+    assert capsys.readouterr().out == ""
+
+    records = _records(buf)
+    assert len(records) == 1
+    assert records[0]["tool"] == tool
+    assert records[0]["status"] == "error"
+    assert records[0]["error_type"] == error_type
+    assert records[0]["identifiers"] == []
+    assert _NAME_SHAPED_SECRET not in buf.getvalue()
 
 
 def test_execute_query_no_audit_when_disabled(monkeypatch: pytest.MonkeyPatch) -> None:
