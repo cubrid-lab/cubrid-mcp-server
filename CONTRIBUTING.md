@@ -83,6 +83,10 @@ uv run --locked make check PYTHON=.venv/bin/python
 uv run --locked make test PYTHON=.venv/bin/python
 ```
 
+On macOS, `make test` needs GNU `mktemp` first on `PATH` (for example Homebrew's
+`coreutils`, through its `libexec/gnubin` folder): the suite runs `demos/record_demo.sh`,
+which uses `mktemp --suffix`, and the macOS `mktemp` has no such option.
+
 The new `.venv` has no pip, so update it with `uv sync --locked`, not `make install`. The
 lock does not cover `setuptools` and `wheel`, which uv fetches to build the project.
 
