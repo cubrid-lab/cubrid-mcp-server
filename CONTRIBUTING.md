@@ -64,6 +64,34 @@ available; it exits non-zero, without a success line, if any is missing. Docker
 is reported but optional (only `make integration` and the `docker-*` targets need it). `make help` lists
 every target, grouped by purpose.
 
+### Locked setup with uv (optional, Linux and macOS)
+
+In a new environment, `make install` takes the newest versions that `pyproject.toml`
+allows that day. The committed `uv.lock` pins the runtime and `dev` packages instead, so
+two contributors get the same versions. This setup needs uv 0.12.17, the version CI pins
+([installation](https://docs.astral.sh/uv/getting-started/installation/); the installer
+URL can name a version). Start without a `.venv`: `uv sync` removes packages you added to
+an existing one, or replaces it if it uses another Python.
+
+```bash
+uv --version                                 # uv 0.12.17
+uv lock --check                              # fails if a dependency changed without a new lock
+uv sync --locked --python 3.12 --group dev   # creates .venv from the lock (3.11 or later works)
+
+uv run --locked python -m pytest tests/test_server.py   # offline smoke test (mocked database)
+uv run --locked make check PYTHON=.venv/bin/python
+uv run --locked make test PYTHON=.venv/bin/python
+```
+
+The new `.venv` has no pip, so update it with `uv sync --locked`, not `make install`. The
+lock does not cover `setuptools` and `wheel`, which uv fetches to build the project.
+
+After you change a dependency in `pyproject.toml`, run `uv lock` with the same uv version
+and commit `uv.lock` with it; versions that still fit are kept. To move the locked
+versions on purpose, run `uv lock --upgrade` (or `uv lock --upgrade-package pytest` for
+one package) and commit the result. CI does not read `uv.lock`, so it can pick up a newer
+version first.
+
 ### Windows (PowerShell)
 
 The commands above assume a POSIX shell and GNU Make. On Windows, the same editable
