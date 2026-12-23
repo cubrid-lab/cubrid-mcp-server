@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Audit logging no longer scans SQL rejected for its length (#603)** — `execute_query`, `execute_write` and `explain_query` audited a request before the `CUBRID_MCP_MAX_SQL_LENGTH` check, and the error record then ran the SQL lexer over the whole oversized text twice (category and table names). A rejection for length now emits the same single `error` record with `error_type: ValueError` and the numeric `sql_length`, but `category` is `null` and `identifiers` is empty, and the text is not scanned. The client message, the per-connection limit, `explain_query` measuring the cleaned statement and every other audit field are unchanged.
+
 ### Documentation
 
 - **Tool-choice guide no longer promises that its tools only read** — the "Which tool to use first" paragraph in `docs/TOOLS.md` and `docs/ko/TOOLS.md` said every listed tool only reads from the database. It now says the tools are intended for reads, that a least-privilege, read-only database account is the primary control and that the SQL keyword check is a guardrail, not a security boundary. It also notes that a `SELECT`-only grant does not stop `INCR`, `DECR` or serial advances, which the server rejects, and links to the Security Model as the rest of the reference already does. Documentation only; tools and checks are unchanged. Follow-up to [#649](https://github.com/cubrid-lab/cubrid-mcp-server/pull/649).
