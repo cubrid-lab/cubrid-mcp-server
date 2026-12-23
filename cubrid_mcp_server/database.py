@@ -15,6 +15,16 @@ from cubrid_mcp_server.config import Config
 
 logger = logging.getLogger(__name__)
 
+#: What a client sees when a connection cannot be opened: every tool's error and
+#: ``health_check``'s ``error``. The host, port, database, user and the driver's
+#: cause stay in the stderr log, so the fixed hint tells the user and the model
+#: where to look instead (#488). It is a constant: nothing from the configuration
+#: or the exception is ever interpolated into it.
+CONNECT_FAILURE_MESSAGE = (
+    "failed to connect to CUBRID (details are in the server's stderr log; "
+    "see https://cubrid-lab.github.io/cubrid-mcp-server/TROUBLESHOOTING/)"
+)
+
 
 class DatabaseError(RuntimeError):
     """Raised when a database operation fails."""
@@ -209,7 +219,8 @@ class Database:
             )
         except Exception as exc:
             # Host, database and the driver's cause (which may embed the user or
-            # password) go to the stderr log only; clients get a fixed message.
+            # password) go to the stderr log only; clients get a fixed message
+            # that points to that log.
             logger.error(
                 "failed to connect to CUBRID host=%s port=%s database=%s",
                 self._config.host,
@@ -217,7 +228,7 @@ class Database:
                 self._config.database,
                 exc_info=exc,
             )
-            raise DatabaseError("failed to connect to CUBRID") from exc
+            raise DatabaseError(CONNECT_FAILURE_MESSAGE) from exc
         return self._connection
 
     def _discard_connection(self) -> None:
@@ -446,12 +457,23 @@ class Database:
 
         Returns ``{"ok": True, "server_version": ...}`` when the connection
         answers a liveness ping, or ``{"ok": False, "error": ...}`` otherwise.
+        When no connection can be opened, ``error`` is
+        :data:`CONNECT_FAILURE_MESSAGE`, the same text the tools fail with; when
+        an open connection fails the ping, it is only the exception class name.
         This is the explicit counterpart to the per-call ping that ``connect``
         no longer performs.
         """
         with self._lock:
             try:
                 connection = self.connect()
+            except Exception:
+                # A failed connect() caches no connection, so there is nothing to
+                # discard. It has already logged the details and the traceback to
+                # stderr, so this line adds no second copy of the traceback. Return
+                # the constant rather than str(exc), so no detail can reach the client.
+                logger.error("health check failed: could not connect to CUBRID")
+                return {"ok": False, "error": CONNECT_FAILURE_MESSAGE}
+            try:
                 version = connection.get_server_version()
             except Exception as exc:
                 self._discard_connection()

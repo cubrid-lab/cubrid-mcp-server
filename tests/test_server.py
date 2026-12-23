@@ -13,7 +13,7 @@ from fastmcp import Client
 from cubrid_mcp_server import __version__, server
 from cubrid_mcp_server.config import DEFAULT_CONNECTION, Config, ConnectionRegistry
 from cubrid_mcp_server.context import AppContext
-from cubrid_mcp_server.database import Database
+from cubrid_mcp_server.database import CONNECT_FAILURE_MESSAGE, Database
 from cubrid_mcp_server.safety import UnsafeSQLError
 from tests.helpers import single_context
 
@@ -1202,6 +1202,8 @@ _LEAKY_MESSAGE = (
     "password=hunter2-secret while running SELECT ssn FROM payroll"
 )
 _SECRETS = ("db.internal", "secretdb", "hunter2-secret", "app_user", "payroll")
+# A failed connection must not reveal the port either (#488).
+_CONNECTION_DETAILS = (*_SECRETS, str(_LEAKY_CONFIG.port))
 
 
 @pytest.fixture
@@ -1222,9 +1224,10 @@ def test_health_check_tool_hides_connection_details(
 ) -> None:
     with caplog.at_level("ERROR", logger="cubrid_mcp_server.database"):
         result = server.health_check()
-    assert result["ok"] is False
-    for secret in _SECRETS:
-        assert secret not in str(result)
+    # The fixed message the tools fail with, which points to stderr and Troubleshooting.
+    assert result == {"ok": False, "error": CONNECT_FAILURE_MESSAGE}
+    for detail in _CONNECTION_DETAILS:
+        assert detail not in str(result)
     assert "db.internal" in caplog.text
     assert "hunter2-secret" in caplog.text
 
@@ -1244,9 +1247,66 @@ def test_tools_hide_connection_details_when_connect_fails(
     with caplog.at_level("ERROR", logger="cubrid_mcp_server.database"):
         with pytest.raises(Exception) as info:
             call()
-    for secret in _SECRETS:
-        assert secret not in str(info.value)
+    assert str(info.value) == CONNECT_FAILURE_MESSAGE
+    for detail in _CONNECTION_DETAILS:
+        assert detail not in str(info.value)
     assert "db.internal" in caplog.text
+
+
+async def test_client_sees_the_connection_hint_in_tool_errors_and_health_check(
+    leaky_db: Database,
+) -> None:
+    """What an MCP client receives when the connection cannot be opened (#488).
+
+    The tool error and the health_check result both end in the fixed hint that
+    points to the server's stderr log and the Troubleshooting page, and neither
+    carries the host, port, database, user, password or the driver's text.
+    """
+    async with Client(server.mcp) as client:
+        failed = await client.call_tool("execute_query", {"sql": "SELECT 1"}, raise_on_error=False)
+        health = await client.call_tool("health_check", {})
+    assert failed.is_error is True
+    tool_text = failed.content[0].text
+    health_text = health.content[0].text
+    assert tool_text.endswith(CONNECT_FAILURE_MESSAGE)
+    assert json.loads(health_text) == {"ok": False, "error": CONNECT_FAILURE_MESSAGE}
+    for detail in _CONNECTION_DETAILS:
+        assert detail not in tool_text
+        assert detail not in health_text
+
+
+def test_startup_names_the_connections_without_contacting_cubrid(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """main() says which connections it serves and that CUBRID is contacted later (#488).
+
+    The server opens a connection only when a tool first uses it, so a client shows
+    the server as connected even when CUBRID is unreachable. The startup line in the
+    stderr log says so and names the connections, never their hosts or credentials.
+    """
+    import pycubrid
+
+    analytics = replace(_LEAKY_CONFIG, host="analytics.internal", database="analyticsdb")
+    registry = ConnectionRegistry(
+        configs={DEFAULT_CONNECTION: _LEAKY_CONFIG, "analytics": analytics}
+    )
+    monkeypatch.setattr(ConnectionRegistry, "from_env", classmethod(lambda cls, env=None: registry))
+    monkeypatch.setattr(server, "_context", None)
+    attempts: list[dict[str, Any]] = []
+    monkeypatch.setattr(pycubrid, "connect", lambda **kwargs: attempts.append(kwargs))
+    ran: list[bool] = []
+    monkeypatch.setattr(server.mcp, "run", lambda: ran.append(True))
+    with caplog.at_level("INFO", logger="cubrid_mcp_server.server"):
+        server.main([])
+    assert ran == [True]
+    assert attempts == []
+    messages = [r.getMessage() for r in caplog.records if r.name == "cubrid_mcp_server.server"]
+    assert messages == [
+        "configured connections: default, analytics; CUBRID is contacted on the first "
+        "tool call that uses a connection, not at startup"
+    ]
+    for detail in (*_CONNECTION_DETAILS, "analytics.internal", "analyticsdb"):
+        assert detail not in messages[0]
 
 
 # --- execute_query stays read-only when CUBRID_MCP_READONLY=0 (#235) ---

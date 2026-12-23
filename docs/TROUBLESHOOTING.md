@@ -11,13 +11,15 @@ Tool results name only the kind of error, so that database details do not reach 
 | Message | Where it appears | Section |
 |---|---|---|
 | `configuration error: missing required environment variable: CUBRID_HOST` (or another `CUBRID_*` name) | Server's error output at startup; the client shows the server as failed | [The client cannot connect to the server](#the-client-cannot-connect-to-the-server) |
-| `failed to connect to CUBRID` | Result of any tool call | [CUBRID connection refused](#cubrid-connection-refused) |
-| `health_check` → `{"ok":false,"error":"DatabaseError"}` | `health_check` result | [CUBRID connection refused](#cubrid-connection-refused) |
+| `failed to connect to CUBRID (details are in the server's stderr log; see https://cubrid-lab.github.io/cubrid-mcp-server/TROUBLESHOOTING/)` | Result of any tool call, and the `error` of a `health_check` result | [CUBRID connection refused](#cubrid-connection-refused) |
+| `health_check` → `{"ok":false,"error":"OperationalError"}` (or another exception class name) | `health_check` result when a connection that was already open stops answering | [CUBRID connection refused](#cubrid-connection-refused) |
 | `query failed: ProgrammingError` | `execute_query` result | [Permission denied on queries](#permission-denied-on-queries) |
 | `query failed: OperationalError` | `execute_query` result | [CUBRID connection refused](#cubrid-connection-refused) |
 | `query exceeded timeout of 30s (CUBRID_MCP_QUERY_TIMEOUT)` | `execute_query` result | [Query timeout semantics](#query-timeout-semantics) |
 | `DELETE is not permitted in read-only mode; allowed statements: ...` (or another keyword) | `execute_query` result | [Read-only rejection](#read-only-rejection) |
 | No message: the server shows as connected, but every tool fails | MCP client | [Server shows as connected, but every tool fails](#server-shows-as-connected-but-every-tool-fails) |
+
+Releases that predate the stderr-log hint show only `failed to connect to CUBRID`, and their `health_check` returns `{"ok":false,"error":"DatabaseError"}` for the same failure.
 
 The [Quick Start's failure table](quickstart.md#if-something-fails) lists the same messages with the causes printed in the server's error output.
 
@@ -38,9 +40,9 @@ Run `cubrid-mcp-server --help` or `cubrid-mcp-server --version`. Both exit 0, pr
 
 ## Server shows as connected, but every tool fails
 
-**Symptom:** the MCP client lists the server and its tools, but every tool call fails (for example with `failed to connect to CUBRID`).
+**Symptom:** the MCP client lists the server and its tools, but every tool call fails (for example with `failed to connect to CUBRID (details are in the server's stderr log; …)`).
 
-The server starts without contacting the database: it opens the CUBRID connection on the first tool call. A running server therefore proves only that the configuration was read, not that CUBRID is reachable or the credentials are valid. Call `health_check` and read the server's error output, then work through [CUBRID connection refused](#cubrid-connection-refused).
+The server starts without contacting the database: it opens the CUBRID connection on the first tool call, as the `configured connections: …` line it writes to its error output at startup says. A running server therefore proves only that the configuration was read, not that CUBRID is reachable or the credentials are valid. Call `health_check` and read the server's error output, then work through [CUBRID connection refused](#cubrid-connection-refused).
 
 ## CUBRID connection refused
 
