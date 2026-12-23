@@ -307,7 +307,8 @@ make test
 # make가 시작하고 항상 제거하는 실행 전용 Compose CUBRID에서 통합 테스트
 make integration    # 기본값 CUBRID_VERSION=11.4 CUBRID_TEST_PORT=33000
 
-# 이미 실행 중인 CUBRID에서 통합 테스트
+# 통합 테스트 전용: 본인이 관리하는 폐기 가능한 로컬 테스트 데이터베이스에서만 dba를 사용합니다.
+# MCP 클라이언트 설정과 실제 도구 사용에는 빠른 시작의 mcp_reader 계정을 사용합니다.
 export CUBRID_HOST=localhost CUBRID_USER=dba CUBRID_PASSWORD="" CUBRID_DATABASE=demodb
 make integration-local
 
