@@ -56,8 +56,15 @@ _NAME_END = r'(?!\s*\.)(?:(?<=")|(?![A-Za-z0-9_$#]|[^\x00-\x7f]))'
 # ON t, STATISTICS is part of the statement, not a table. A table named statistics
 # is still kept (UPDATE app.statistics SET ...), since ON never follows the table
 # name there. The first group is set when the name is the table being written.
+#
+# A column can be named insert, replace or merge, or end in one of them, and the
+# name after its INTO is a variable (SELECT t.insert INTO v). The first alternative
+# takes such a word out and records nothing: after a dot or an arrow, where CUBRID
+# reads any word as a name, and right after #, $ or a character outside ASCII, which
+# continue a name (see _NAME_END). Everywhere else CUBRID reserves the three words.
 _TABLE_REF = re.compile(
-    rf"(?:\b(?:FROM|JOIN)|((?:\A|\))\s*UPDATE(?!\s+STATISTICS\s+ON\b)"
+    rf"(?:(?:\.|->)\s*|[#$]|[^\x00-\x7f])(?:INSERT|REPLACE|MERGE)\b"
+    rf"|(?:\b(?:FROM|JOIN)|((?:\A|\))\s*UPDATE(?!\s+STATISTICS\s+ON\b)"
     rf"|\b(?:INSERT|REPLACE|MERGE)\s+INTO))\s+"
     rf"({_IDENTIFIER}(?:\.{_IDENTIFIER})?){_NAME_END}",
     re.IGNORECASE,
@@ -132,7 +139,8 @@ def _identifiers(sql: str | None) -> list[str]:
     """Extract table identifiers via a strict regex: the names after ``FROM`` and
     ``JOIN``, after the ``INTO`` of ``INSERT``, ``REPLACE`` and ``MERGE``, and
     after an ``UPDATE`` that starts the statement or follows its ``WITH`` clause
-    (the ``STATISTICS`` of ``UPDATE STATISTICS ON`` is not a table).
+    (the ``STATISTICS`` of ``UPDATE STATISTICS ON`` is not a table, and neither is
+    the ``v`` of ``SELECT t.insert INTO v``, which reads a column into a variable).
 
     Anything not matching :data:`_IDENTIFIER` is ignored, so values, quoted
     string literals, and expressions are never surfaced. After ``INTO`` and
@@ -147,6 +155,9 @@ def _identifiers(sql: str | None) -> list[str]:
         return []
     seen: dict[str, None] = {}
     for target, raw in _TABLE_REF.findall(_fill_noise(sql, quoted_fill=_DROPPED)):
+        if not raw:
+            # The word belongs to a column name (t.insert), so no table follows it.
+            continue
         if target and '"' in raw:
             # A string literal with ansi_quotes=no, even where a table name belongs.
             continue

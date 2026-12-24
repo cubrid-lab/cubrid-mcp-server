@@ -237,6 +237,38 @@ def test_identifiers_record_insert_and_update_targets(sql: str, expected: list[s
 @pytest.mark.parametrize(
     ("sql", "expected"),
     [
+        # CUBRID reads any word after a dot or an arrow as a name, so insert, replace
+        # and merge are columns here, and v is the variable their value goes into.
+        ("SELECT t.insert INTO v FROM orders t", ["orders"]),
+        ("SELECT t.replace INTO v FROM orders t", ["orders"]),
+        ("SELECT t.merge INTO v FROM orders t", ["orders"]),
+        ("SELECT T.INSERT INTO V FROM orders T", ["orders"]),
+        ("SELECT t . insert INTO v FROM orders t", ["orders"]),
+        ("SELECT t.\n  insert INTO v FROM orders t", ["orders"]),
+        ("SELECT t->insert INTO v FROM orders t", ["orders"]),
+        ("SELECT [t].insert INTO v FROM orders [t]", ["orders"]),
+        # A longer name that ends in the word is a column too: # and any character
+        # outside ASCII are part of a CUBRID name (CUBRID rejects $).
+        ("SELECT last_insert INTO v FROM orders", ["orders"]),
+        ("SELECT #insert INTO v FROM orders", ["orders"]),
+        ("SELECT €merge INTO v FROM orders", ["orders"]),
+        ("SELECT x$insert INTO v FROM orders", ["orders"]),
+        # The keyword still names its table when the statement reads such a column, and
+        # when it starts an INSERT inside another one.
+        ("INSERT INTO archive SELECT t.insert FROM orders t", ["archive", "orders"]),
+        ("INSERT INTO orders (item) VALUES (INSERT INTO items VALUES (1))", ["orders", "items"]),
+    ],
+)
+def test_identifiers_tell_a_column_named_insert_from_the_keyword(
+    sql: str, expected: list[str]
+) -> None:
+    # Recording the variable v would name a table the statement never touched.
+    assert _identifiers(sql) == expected
+
+
+@pytest.mark.parametrize(
+    ("sql", "expected"),
+    [
         # Only an UPDATE that starts the statement (or its WITH clause's final
         # query) names a table. A later UPDATE is followed by a column, OF or a
         # keyword, none of which is a table.
