@@ -16,6 +16,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Tool-choice guide no longer promises that its tools only read** — the "Which tool to use first" paragraph in `docs/TOOLS.md` and `docs/ko/TOOLS.md` said every listed tool only reads from the database. It now says the tools are intended for reads, that a least-privilege, read-only database account is the primary control and that the SQL keyword check is a guardrail, not a security boundary. It also notes that a `SELECT`-only grant does not stop `INCR`, `DECR` or serial advances, which the server rejects, and links to the Security Model as the rest of the reference already does. Documentation only; tools and checks are unchanged. Follow-up to [#649](https://github.com/cubrid-lab/cubrid-mcp-server/pull/649).
 - **Optional locked contributor setup with uv (#672):** a committed `uv.lock`, written with uv 0.12.17 (the version CI pins), lets contributors on Linux and macOS install the same development tool versions. `CONTRIBUTING.md` says how to install from it, check it and refresh it. The pip and Windows setups, CI and the published package are unchanged.
 
+### CI
+
+- **Release-note length and credit gate (#661):** `make release-check` now rejects a candidate whose introduction exceeds 300 visible characters, whose entry exceeds 350 or whose published body, with its compare link, exceeds 6,000. Every entry needs a linked local PR, every entry outside `Upgrade notes` needs an inline byline, and detached contributor lists are refused. Link destinations are not counted, and 0.8.0 and older are not checked.
+
 ## [0.8.1] - 2026-12-07
 
 This patch improves query result reliability, row fetching and error redaction, and updates setup guidance and release tooling.

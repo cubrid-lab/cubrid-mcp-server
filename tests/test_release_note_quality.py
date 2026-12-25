@@ -27,6 +27,12 @@ This patch fixes authentication diagnostics without changing the existing databa
 """
 
 
+EVIDENCE = "[#10](https://github.com/cubrid-lab/cubrid-mcp-server/pull/10) by @maintainer."
+FOOTER = (
+    "**Full Changelog**: https://github.com/cubrid-lab/cubrid-mcp-server/compare/v0.8.1...v0.8.2"
+)
+
+
 def test_accepts_small_curated_patch() -> None:
     assert MODULE.violations(GOOD) == []
 
@@ -76,7 +82,7 @@ def test_rejects_long_entry_including_continuation() -> None:
 
 
 def test_rejects_long_total_even_with_short_entries() -> None:
-    entries = "\n".join(f"- Change {i}: " + "x" * 200 for i in range(35))
+    entries = "\n".join(f"- Change {i}: " + "x" * 200 + " " + EVIDENCE for i in range(35))
     bad = "Short summary.\n\n### Fixed\n\n" + entries
     errors = MODULE.violations(bad)
     assert any("release body exceeds" in e for e in errors)
@@ -103,9 +109,12 @@ def test_rejects_unlinked_pr_and_missing_byline() -> None:
 
 
 def test_accepts_inline_first_contribution_marker() -> None:
-    assert MODULE.violations(
-        GOOD.replace("by @maintainer.", "by @maintainer (first contribution 🎉).", 1)
-    ) == []
+    assert (
+        MODULE.violations(
+            GOOD.replace("by @maintainer.", "by @maintainer (first contribution 🎉).", 1)
+        )
+        == []
+    )
 
 
 def test_accepts_contributors_in_intro() -> None:
@@ -116,3 +125,54 @@ def test_accepts_contributors_in_intro() -> None:
 def test_rejects_detached_contributor_heading() -> None:
     bad = GOOD + "\n### Contributors\n\n- @someone\n"
     assert any("detached contributor" in e for e in MODULE.violations(bad))
+
+
+def test_rejects_bold_credit_label_without_colon() -> None:
+    bad = GOOD + "\n**Contributors**\n@alice, @bob\n"
+    assert any("detached contributor" in e for e in MODULE.violations(bad))
+
+
+def test_footer_counts_toward_the_body_limit() -> None:
+    entries = "\n".join(f"- Change {i}: " + "x" * 200 + " " + EVIDENCE for i in range(25))
+    body = "Short summary.\n\n### Fixed\n\n" + entries
+    pad = MODULE.MAX_BODY_CHARS - MODULE.visible_length(body)
+    body = body.replace("Short summary.", "Short summary." + "x" * (pad % 200))
+    body += "".join(
+        f"\n- {chr(97 + i)}{'y' * (199 - 3 - len('#10 by @maintainer.'))} {EVIDENCE}"
+        for i in range(pad // 200)
+    )
+    assert MODULE.visible_length(body) == MODULE.MAX_BODY_CHARS
+    assert MODULE.violations(body) == []
+    assert any("release body exceeds" in e for e in MODULE.violations(body, FOOTER))
+
+
+def test_standalone_footer_is_not_part_of_the_last_entry() -> None:
+    entry = "- " + "x" * 300 + " " + EVIDENCE
+    body = f"Short summary.\n\n### Fixed\n\n{entry}\n\n{FOOTER}\n"
+    assert MODULE.violations(body) == []
+    duplicated = body.replace(entry, f"{entry}\n{entry}")
+    assert any("duplicate bullet" in e for e in MODULE.violations(duplicated))
+
+
+def test_indented_paragraph_after_a_blank_line_stays_in_the_entry() -> None:
+    entry = "- Change " + EVIDENCE + "\n\n  " + "x" * 351
+    body = f"Short summary.\n\n### Fixed\n\n{entry}\n"
+    assert any("entry in Fixed exceeds" in e for e in MODULE.violations(body))
+
+
+def test_upgrade_notes_need_a_pr_link_but_no_byline() -> None:
+    link = EVIDENCE.replace(" by @maintainer.", "")
+    body = (
+        f"Short summary.\n\n### Upgrade notes\n\n- Do this {link}\n\n"
+        + GOOD[GOOD.index("### Fixed") :]
+    )
+    assert MODULE.violations(body) == []
+    errors = MODULE.violations(body.replace(f" {link}", "", 1))
+    assert errors == ["entry in Upgrade notes needs a linked local PR"]
+
+
+def test_published_footer_matches_the_extracted_notes() -> None:
+    changelog = f"## [0.8.2] - 2026-12-25\n{GOOD}\n## [0.8.1] - 2026-12-07\n\nOld\n"
+    assert MODULE.published_footer(changelog, "0.8.2") == FOOTER
+    linked = changelog.replace("\n## [0.8.1]", f"\n{FOOTER}\n\n## [0.8.1]")
+    assert MODULE.published_footer(linked, "0.8.2") == ""

@@ -12,6 +12,10 @@ import re
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from extract_release_notes import COMPARE_LINK, full_changelog_link  # noqa: E402
+
 HEAD = re.compile(r"^## \[([^\]]+)\][^\n]*$", re.MULTILINE)
 SECTION = re.compile(r"^### (.+)$", re.MULTILINE)
 BULLET = re.compile(r"^[-*] ", re.MULTILINE)
@@ -24,16 +28,20 @@ MAX_INTRO_CHARS = 300
 MAX_ENTRY_CHARS = 350
 MAX_BODY_CHARS = 6000
 LINK = re.compile(r"\[([^\]\n]+)\]\([^\s)]+\)")
-PR_LINK = re.compile(
-    r"\[#(\d+)\]\(https://github\.com/cubrid-lab/cubrid-mcp-server/pull/\1\)"
-)
+PR_LINK = re.compile(r"\[#(\d+)\]\(https://github\.com/cubrid-lab/cubrid-mcp-server/pull/\1\)")
 BYLINE = re.compile(r"\bby (?:@[A-Za-z0-9-]+|Dependabot\b)")
+# A credit list on its own line, as "Contributors:", "**Contributors:**",
+# "**Contributors**" or a heading. Prose that starts with the word is accepted.
+CREDIT_LABEL = r"(?:Contributors|First merged contributions|New contributors)"
 DETACHED_CREDITS = re.compile(
-    r"^[ \t]*(?:\*\*)?(?:Contributors|First merged contributions|New contributors)"
-    r"(?:\*\*)?[ \t]*:|^[ \t]*#{1,6}[ \t]+"
-    r"(?:Contributors|First merged contributions|New contributors)[ \t]*:?[ \t]*$",
+    rf"^[ \t]*(?:{CREDIT_LABEL}[ \t]*:"
+    rf"|\*\*{CREDIT_LABEL}[ \t]*:?\*\*"
+    rf"|#{{1,6}}[ \t]+{CREDIT_LABEL}[ \t]*:?[ \t]*$)",
     re.IGNORECASE | re.MULTILINE,
 )
+# Unindented text after a blank line (a footer or a paragraph) ends an entry;
+# indented continuation lines stay part of it.
+ENTRY_END = re.compile(r"\n[ \t]*\n(?=\S)")
 
 
 def visible_length(value: str) -> int:
@@ -51,8 +59,27 @@ def release_section(changelog: str, version: str) -> str:
     raise ValueError(f"release [{version}] not found in CHANGELOG")
 
 
-def violations(body: str) -> list[str]:
-    """Return objective problems; a maintainer must also verify facts and credits."""
+def published_footer(changelog: str, version: str) -> str:
+    """The compare link that extract_release_notes.py adds to the published body, if any."""
+    section = release_section(changelog, version)
+    if COMPARE_LINK.search(section):
+        return ""
+    history = changelog[changelog.index(section) + len(section) :]
+    return full_changelog_link(f"v{version}", history) or ""
+
+
+def section_entries(chunk: str) -> list[str]:
+    """Split one ### section into complete entries, without standalone text after them."""
+    starts = [match.start() for match in BULLET.finditer(chunk)]
+    spans = zip(starts, [*starts[1:], len(chunk)], strict=True)
+    return [ENTRY_END.split(chunk[start:end], maxsplit=1)[0].strip() for start, end in spans]
+
+
+def violations(body: str, footer: str = "") -> list[str]:
+    """Return objective problems; a maintainer must also verify facts and credits.
+
+    ``footer`` is text added when the notes are published; it counts toward the body limit only.
+    """
     errors: list[str] = []
     headings = list(SECTION.finditer(body))
     if not headings:
@@ -62,7 +89,7 @@ def violations(body: str) -> list[str]:
         errors.append("missing introductory user-impact summary")
     elif visible_length(intro) > MAX_INTRO_CHARS:
         errors.append(f"introductory summary exceeds {MAX_INTRO_CHARS} visible characters")
-    if visible_length(body) > MAX_BODY_CHARS:
+    if visible_length(f"{body}\n{footer}") > MAX_BODY_CHARS:
         errors.append(f"release body exceeds {MAX_BODY_CHARS} visible characters")
     if DETACHED_CREDITS.search(body):
         errors.append("use inline contributor bylines instead of detached contributor lists")
@@ -72,22 +99,17 @@ def violations(body: str) -> list[str]:
         end = headings[index + 1].start() if index + 1 < len(headings) else len(body)
         title = match.group(1)
         chunk = body[match.end() : end]
-        starts = list(BULLET.finditer(chunk))
-        entries = [
-            chunk[start.start() : starts[i + 1].start() if i + 1 < len(starts) else len(chunk)].strip()
-            for i, start in enumerate(starts)
-        ]
+        entries = section_entries(chunk)
         if not entries:
             errors.append(f"empty section {title}")
         for line in entries:
             count += 1
             if visible_length(line) > MAX_ENTRY_CHARS:
                 errors.append(f"entry in {title} exceeds {MAX_ENTRY_CHARS} visible characters")
-            if title != "Upgrade notes":
-                if not PR_LINK.search(line):
-                    errors.append(f"entry in {title} needs a linked local PR")
-                if not BYLINE.search(line):
-                    errors.append(f"entry in {title} needs an inline contributor byline")
+            if not PR_LINK.search(line):
+                errors.append(f"entry in {title} needs a linked local PR")
+            if title != "Upgrade notes" and not BYLINE.search(line):
+                errors.append(f"entry in {title} needs an inline contributor byline")
             if RAW.match(line):
                 errors.append(
                     f"uncurated generated bullet in {title}; summarize outcome and cite evidence"
@@ -115,11 +137,12 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Historical v{args.version}: editorial gate not retroactive")
         return 0
     try:
-        section = release_section(Path(args.changelog).read_text(encoding="utf-8"), args.version)
+        changelog = Path(args.changelog).read_text(encoding="utf-8")
+        section = release_section(changelog, args.version)
     except (OSError, ValueError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 1
-    errors = violations(section)
+    errors = violations(section, published_footer(changelog, args.version))
     for message in errors:
         print(f"ERROR: v{args.version}: {message}", file=sys.stderr)
     if errors:
