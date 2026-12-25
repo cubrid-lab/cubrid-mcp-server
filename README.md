@@ -339,7 +339,8 @@ make test
 # Integration tests on a run-owned Compose CUBRID that make starts and always removes
 make integration    # CUBRID_VERSION=11.4 CUBRID_TEST_PORT=33000 by default
 
-# Integration tests against a CUBRID you already run
+# Integration tests only: use dba on a disposable local test database you own.
+# For MCP client configuration and real tool use, use mcp_reader from Quick Start.
 export CUBRID_HOST=localhost CUBRID_USER=dba CUBRID_PASSWORD="" CUBRID_DATABASE=demodb
 make integration-local
 
