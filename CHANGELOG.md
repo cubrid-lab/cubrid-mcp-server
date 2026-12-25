@@ -233,17 +233,21 @@ Clients on CUBRID 11.2 and later now receive owner-qualified table names. Read-o
 
 ## [0.5.0] - 2026-10-12
 
-This release changes `table_row_counts`, keeps `execute_query` read-only even with its whitelist disabled, and requires Python 3.11+.
+This release changes `table_row_counts`, rejects DML in `execute_query` even with its whitelist disabled, and requires Python 3.11+.
 
 ### Upgrade notes
 
 - Read row-count entries from `result["tables"]` and inspect `truncated`; no names counts the first 50 tables, an explicit list over 50 fails, and an empty list counts nothing [#252](https://github.com/cubrid-lab/cubrid-mcp-server/pull/252) by @yeongseon.
-- Use `explain_query` for plans and `execute_write` for supported DML; opt in using `CUBRID_MCP_WRITE=1` or the named equivalent. Transaction control, prepared statements, DO and multiple statements are rejected [#249](https://github.com/cubrid-lab/cubrid-mcp-server/pull/249), [#252](https://github.com/cubrid-lab/cubrid-mcp-server/pull/252) by @yeongseon.
+- Use `explain_query` for plans. Clients that sent INSERT, UPDATE or DELETE through `execute_query` with `CUBRID_MCP_READONLY=0` must move to `execute_write`; opt in using `CUBRID_MCP_WRITE=1`, or `CUBRID_<NAME>_MCP_WRITE=1` per connection. Transaction control, prepared statements, DO and multiple statements are rejected [#249](https://github.com/cubrid-lab/cubrid-mcp-server/pull/249), [#252](https://github.com/cubrid-lab/cubrid-mcp-server/pull/252) by @yeongseon.
 - Upgrade Python 3.10 to 3.11+ or remain on a compatible older server and driver; pycubrid 1.10+ does not support Python 3.10 [#226](https://github.com/cubrid-lab/cubrid-mcp-server/pull/226) by @yeongseon.
 
 ### Added
 
 - Add five CUBRID reference resources, five prompts, tool hints and server dialect instructions [#163](https://github.com/cubrid-lab/cubrid-mcp-server/pull/163) by @yeongseon.
+
+### Changed
+
+- Allow FastMCP 4 by widening the supported range to `fastmcp>=3.0,<5` [#144](https://github.com/cubrid-lab/cubrid-mcp-server/pull/144) by Dependabot.
 
 ### Fixed
 
@@ -256,7 +260,7 @@ This release changes `table_row_counts`, keeps `execute_query` read-only even wi
 
 ### Security
 
-- Keep the query tool read-only with whitelist off, redact host/database names in errors, mark prompt inputs untrusted, and use database privileges as the primary control. Explain executes the supplied read under tracing and attempts rollback [#248](https://github.com/cubrid-lab/cubrid-mcp-server/pull/248), [#249](https://github.com/cubrid-lab/cubrid-mcp-server/pull/249), [#252](https://github.com/cubrid-lab/cubrid-mcp-server/pull/252) by @yeongseon.
+- Reject DML and transaction control in the query tool with the whitelist off (counter writes and serial advances are rejected only from v0.5.1), redact host/database names in errors, mark prompt inputs untrusted, and use a least-privilege database account as the primary control. Explain executes the supplied read under tracing and attempts rollback [#248](https://github.com/cubrid-lab/cubrid-mcp-server/pull/248), [#249](https://github.com/cubrid-lab/cubrid-mcp-server/pull/249), [#252](https://github.com/cubrid-lab/cubrid-mcp-server/pull/252) by @yeongseon.
 
 ### Documentation
 
