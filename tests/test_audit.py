@@ -225,6 +225,12 @@ def test_identifiers_ignore_double_quoted_text_that_is_not_a_name() -> None:
             ["green_products", "th"],
         ),
         ("WITH x AS (SELECT 1 AS n) UPDATE orders SET n = 1", ["orders"]),
+        ("-- note\nWITH x AS (SELECT 1 AS n)\nUPDATE orders SET n = 1", ["orders"]),
+        # An alias in the clause can start with the word (a no-break space is part of a name).
+        (
+            "with x as (select (n) update\u00a0m from orders) update items set n = 1",
+            ["orders", "items"],
+        ),
     ],
 )
 def test_identifiers_record_insert_and_update_targets(sql: str, expected: list[str]) -> None:
@@ -246,6 +252,7 @@ def test_identifiers_record_insert_and_update_targets(sql: str, expected: list[s
         ("WITH c AS (SELECT 1, 2 FROM x) UPDATE orders, items SET n = 1", ["x", "orders", "items"]),
         ("UPDATE orders CROSS JOIN items, customers SET n = 1", ["orders", "items", "customers"]),
         ("UPDATE classes set#o, settings SET settings.n = 1", ["classes", "settings"]),
+        ("UPDATE from_orders SET n = 1", ["from_orders"]),
         ("UPDATE orders, SET n = 1", ["orders"]),
         # ALL, ONLY and CLASS come before the name (a no-break space is part of one), and a
         # table function is not a table.
@@ -265,6 +272,10 @@ def test_identifiers_record_insert_and_update_targets(sql: str, expected: list[s
         ("UPDATE orders SET a = 1, b = 2, (c, d) = (SELECT 3, 4)", ["orders"]),
         ("UPDATE orders SET a, b = 1, 2", ["orders"]),
         ("UPDATE orders [o]SET a = 1, b = 2", ["orders"]),
+        ("UPDATE orders[o]SET a, b = 1, 2", ["orders"]),
+        ('UPDATE orders"o"SET a, b = 1, 2', ["orders"]),
+        ("UPDATE orders o JOIN items i ON[i].id = 1SET o.a = 1, o.b = 2", ["orders", "items"]),
+        ("UPDATE orders o JOIN items i ON[i].id IN {1, i.n} SET o.n = 1", ["orders", "items"]),
         ("UPDATE orders o JOIN items [i]ON o.id IN {i.id, i.n} SET o.n = 1", ["orders", "items"]),
         ("UPDATE orders USE INDEX (a, b), FORCE INDEX (c) SET n = 1", ["orders"]),
         (
@@ -272,8 +283,10 @@ def test_identifiers_record_insert_and_update_targets(sql: str, expected: list[s
             ["orders", "items"],
         ),
         ("INSERT INTO orders (a) VALUES (1) ON DUPLICATE KEY UPDATE a = 2, b = 3", ["orders"]),
-        # An alias that starts with UPDATE is not the keyword (# is part of the name).
+        # An alias that starts with UPDATE is not the keyword (# and a no-break space are
+        # part of the name).
         ("SELECT (n) update#n, items FROM orders", ["orders"]),
+        ("SELECT (n) update\u00a0n, items FROM orders", ["orders"]),
     ],
 )
 def test_identifiers_record_every_table_an_update_lists(sql: str, expected: list[str]) -> None:
@@ -300,6 +313,7 @@ def test_identifiers_record_every_table_an_update_lists(sql: str, expected: list
         ("SELECT #insert INTO v FROM orders", ["orders"]),
         ("SELECT €merge INTO v FROM orders", ["orders"]),
         ("SELECT x$insert INTO v FROM orders", ["orders"]),
+        ("SELECT insert\u00a0INTO v FROM orders", ["orders"]),
         # The keyword still names its table when the statement reads such a column, and
         # when it starts an INSERT inside another one.
         ("INSERT INTO archive SELECT t.insert FROM orders t", ["archive", "orders"]),
@@ -331,6 +345,15 @@ def test_identifiers_tell_a_column_named_insert_from_the_keyword(
             "ALTER TABLE orders ADD FOREIGN KEY (cid) REFERENCES customers (id) ON UPDATE CASCADE",
             [],
         ),
+        # CUBRID rejects these: an alias named update, a FROM where the table belongs, a dot
+        # after a parenthesis. The error record still names only the tables.
+        ("SELECT (n) update FROM orders", ["orders"]),
+        ("SELECT (a), COUNT(*) update FROM orders GROUP BY a, b", ["orders"]),
+        ("SELECT (n) FROM (SELECT 1 AS n) update WHERE n = 1", []),
+        ("SELECT (SELECT 1) UPDATE orders SET n = 1", []),
+        ("WITH c AS (SELECT 1 AS n) SELECT (n) update FROM c ORDER BY a, b", ["c"]),
+        ("UPDATE\nFROM orders SET n = 1", ["orders"]),
+        ("SELECT (SELECT n FROM orders).n", ["orders"]),
         # Outside INSERT, REPLACE and MERGE, INTO is followed by a variable.
         ("SELECT name INTO v FROM orders WHERE id = 1", ["orders"]),
         ("FETCH order_cursor INTO v", []),

@@ -63,20 +63,28 @@ _NAME_END = r'(?!\s*\.)(?:(?<=")|(?![A-Za-z0-9_$#]|[^\x00-\x7f]))'
 # name after its INTO is a variable (SELECT t.insert INTO v). The first alternative
 # takes such a word out and records nothing: after a dot or an arrow, where CUBRID
 # reads any word as a name, and right after #, $ or a character outside ASCII, which
-# continue a name (see _NAME_END). Everywhere else CUBRID reserves the three words.
-_UPDATE = r"(?:\A|\))\s*UPDATE"
+# continue a name (see _NAME_END). Everywhere else CUBRID reserves the three words. A name
+# can also start with one of them, or with UPDATE, and go on after a no-break space.
+#
+# FROM is never the table after UPDATE, so that pair is left to the FROM rule: the record of
+# a rejected UPDATE FROM orders still names orders.
+_UPDATE = rf"(?:\A|\))\s*UPDATE{_NAME_END}(?!\s+FROM\b)"
 _TABLE_REF = re.compile(
     rf"(?:(?:\.|->)\s*|[#$]|[^\x00-\x7f])(?:INSERT|REPLACE|MERGE)\b"
     rf"|(?:\b(?:FROM|JOIN)|({_UPDATE}(?:\s+(?:ALL|ONLY|CLASS){_NAME_END})*+"
     rf"(?!\s+(?:STATISTICS\s+ON\b|SET\b|(?:TABLE|JSON_TABLE|DBLINK)\s*\())"
-    rf"|\b(?:INSERT|REPLACE|MERGE)\s+INTO))\s+"
+    rf"|\b(?:INSERT|REPLACE|MERGE){_NAME_END}\s+INTO))\s+"
     rf"({_IDENTIFIER}(?:\.{_IDENTIFIER})?){_NAME_END}",
     re.IGNORECASE,
 )
-# The start of an UPDATE, up to the word SET or ON or the first =, ( or {. A comma there
-# always stands between two tables (UPDATE a x, b AS y SET ...). Further on it can also
-# split assignments, arguments or index hints, so a table listed that late is not found.
-_UPDATE_START = re.compile(rf"{_UPDATE}(?:\s+(?!(?:SET|ON)\s)[^\s=({{]+)+", re.IGNORECASE)
+# The start of an UPDATE, up to the word SET or ON (it can touch a quoted alias: "o"SET) or
+# the first =, ( or {. A comma there always stands between two tables (UPDATE a x, b AS y
+# SET ...). Further on it can also split assignments, arguments or index hints, so a table
+# listed that late is not found.
+_UPDATE_START = re.compile(
+    rf'{_UPDATE}(?:[\s"\x00]+(?!(?:SET|ON)\s)[^\s"\x00=({{]*)+', re.IGNORECASE
+)
+_WITH = re.compile(r"\s*WITH\b", re.IGNORECASE)
 _LEADING_WORD = re.compile(r"[A-Za-z]+")
 
 # A double-quoted name that :data:`_IDENTIFIER` can match. Any other quoted text
@@ -85,7 +93,7 @@ _LEADING_WORD = re.compile(r"[A-Za-z]+")
 _STRICT_QUOTED_IDENTIFIER = re.compile(r'"[A-Za-z_][A-Za-z0-9_]*"')
 
 # Fills a literal or a quoted name that is not kept when identifiers are
-# extracted. No pattern matches it, so the word after a dropped name is never
+# extracted. No name matches it, so the word after a dropped name is never
 # taken for the table (``UPDATE `orders` SET ...`` must not record ``SET``).
 _DROPPED = "\x00"
 
@@ -164,6 +172,10 @@ def _identifiers(sql: str | None) -> list[str]:
         return []
     seen: dict[str, None] = {}
     text = _fill_noise(sql, quoted_fill=_DROPPED)
+    if not _WITH.match(text):
+        # Only a WITH clause can put a parenthesis right before the UPDATE of a statement. In
+        # SELECT (n) update FROM orders, which CUBRID rejects, update is meant as an alias.
+        text = text.replace(")", _DROPPED)
     # Give each table in UPDATE a, b SET ... an UPDATE of its own. The parenthesis stands
     # for the end of a WITH clause, where _TABLE_REF takes an UPDATE too.
     text = _UPDATE_START.sub(lambda start: start[0].replace(",", ")UPDATE "), text)
