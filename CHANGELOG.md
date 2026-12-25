@@ -320,7 +320,7 @@ Add MCP schema resources, prompts, named read connections, opt-in audit logging 
 - Add four MCP prompts for table summaries, plans, schema inspection and index candidates; prompts do not execute SQL [#130](https://github.com/cubrid-lab/cubrid-mcp-server/pull/130) by @yeongseon.
 - Add named database connections with `CUBRID_CONNECTIONS` and per-name read configuration [#131](https://github.com/cubrid-lab/cubrid-mcp-server/pull/131) by @yeongseon.
 - Add opt-in redacted stderr audit records for query category, identifiers, timing and row counts [#132](https://github.com/cubrid-lab/cubrid-mcp-server/pull/132) by @yeongseon.
-- Add optional atomic `execute_write` for INSERT, UPDATE and DELETE; no default registration, DDL or transaction-control support [#133](https://github.com/cubrid-lab/cubrid-mcp-server/pull/133) by @yeongseon.
+- Add optional atomic `execute_write` for INSERT, UPDATE and DELETE; no default registration, DDL or transaction-control support. Use a database account with appropriate permissions [#133](https://github.com/cubrid-lab/cubrid-mcp-server/pull/133) by @yeongseon.
 - Add `health_check` and lazy connection recovery [#113](https://github.com/cubrid-lab/cubrid-mcp-server/pull/113) by @yeongseon.
 
 ### Fixed
@@ -354,7 +354,7 @@ This release strengthens read-only SQL checks, bounds query results, improves co
 
 ### Upgrade notes
 
-- Require `fastmcp>=3.0,<4` and limit query results to `CUBRID_MCP_MAX_ROWS` (default 1000); cap row counts at 50 tables per call [#61](https://github.com/cubrid-lab/cubrid-mcp-server/pull/61) by @yeongseon (first contribution 🎉).
+- Require `fastmcp>=3.0,<4` and limit query results to `CUBRID_MCP_MAX_ROWS` rows (default 1000), truncate oversized individual values, and cap row counts at 50 tables per call [#61](https://github.com/cubrid-lab/cubrid-mcp-server/pull/61) by @yeongseon (first contribution 🎉).
 - Require `pycubrid>=1.4,<2` for upstream driver fixes [#28](https://github.com/cubrid-lab/cubrid-mcp-server/pull/28) by @paikend.
 
 ### Added
@@ -373,7 +373,7 @@ This release strengthens read-only SQL checks, bounds query results, improves co
 ### Security
 
 - Reject multi-statement input in `explain_query` [#29](https://github.com/cubrid-lab/cubrid-mcp-server/pull/29) by @paikend.
-- Reject write CTEs and `SELECT ... FOR UPDATE`, keep `explain_query` read-only regardless of the whitelist setting, and document least-privilege GRANT syntax [#61](https://github.com/cubrid-lab/cubrid-mcp-server/pull/61) by @yeongseon.
+- Reject write CTEs and `SELECT ... FOR UPDATE`, keep `explain_query` read-only regardless of the whitelist setting, and document least-privilege GRANT syntax. Database privileges remain the final protection against unintended writes [#61](https://github.com/cubrid-lab/cubrid-mcp-server/pull/61) by @yeongseon.
 
 ### Tests
 
