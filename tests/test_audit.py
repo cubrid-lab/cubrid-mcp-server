@@ -209,6 +209,11 @@ def test_identifiers_ignore_double_quoted_text_that_is_not_a_name() -> None:
             "WHEN MATCHED THEN UPDATE SET o.n = 1",
             ["orders"],
         ),
+        # ONLY can stand before the table, and a table can have the name of a function.
+        ("INSERT INTO ONLY orders (id) VALUES (1)", ["orders"]),
+        ("merge into only app.orders o using items i on (o.id = i.id) when", ["app.orders"]),
+        (f'INSERT INTO ONLY "{_NAME_SHAPED_SECRET}" VALUES (1)', []),
+        ("INSERT INTO dblink (id) VALUES (1)", ["dblink"]),
         # The target table comes first, then the tables the statement reads.
         (
             "INSERT INTO archive SELECT * FROM orders o JOIN customers c ON o.cid = c.id",
@@ -253,7 +258,18 @@ def test_identifiers_record_insert_and_update_targets(sql: str, expected: list[s
         ("UPDATE orders CROSS JOIN items, customers SET n = 1", ["orders", "items", "customers"]),
         ("UPDATE classes set#o, settings SET settings.n = 1", ["classes", "settings"]),
         ("UPDATE from_orders SET n = 1", ["from_orders"]),
+        ("UPDATE from#old o, t2#x, items SET items.n = 1", ["items"]),
+        ("UPDATE asset, person USE INDEX (a, b) SET person.n = 1", ["asset", "person"]),
+        # A comma can also stand before an index hint.
+        ("UPDATE orders, USE INDEX (a) SET n = 1", ["orders"]),
+        ("UPDATE items, orders o, FORCE KEY (a), IGNORE INDEX (b) SET n = 1", ["items", "orders"]),
+        ("UPDATE orders o JOIN items i, IGNORE KEY (a) ON i.n = 1 SET n = 1", ["orders", "items"]),
         ("UPDATE orders, SET n = 1", ["orders"]),
+        # SET and ON are names in quotes, after a dot and at the start of a longer word.
+        ("UPDATE orders set\u00a0o, items SET items.n = 1", ["orders", "items"]),
+        ('UPDATE orders "set", items"on", customers SET n = 1', ["orders", "items", "customers"]),
+        ("UPDATE app .\n  on o, items SET items.n = 1", ["items"]),
+        ('UPDATE app . "orders" o, items@srv, customers SET n = 1', ["items", "customers"]),
         # ALL, ONLY and CLASS come before the name (a no-break space is part of one), and a
         # table function is not a table.
         ("UPDATE ALL orders SET n = 1", ["orders"]),
@@ -274,6 +290,10 @@ def test_identifiers_record_insert_and_update_targets(sql: str, expected: list[s
         ("UPDATE orders [o]SET a = 1, b = 2", ["orders"]),
         ("UPDATE orders[o]SET a, b = 1, 2", ["orders"]),
         ('UPDATE orders"o"SET a, b = 1, 2', ["orders"]),
+        ('UPDATE orders SET"a",b=1,2', ["orders"]),
+        ("UPDATE orders STE a, online = 1", ["orders"]),
+        ("UPDATE orders; SELECT a, COUNT(b) FROM items", ["orders", "items"]),
+        ("UPDATE orders o, items i JOIN x ON .5 < x.n SET i.n = 1", ["orders", "items", "x"]),
         ("UPDATE orders o JOIN items i ON[i].id = 1SET o.a = 1, o.b = 2", ["orders", "items"]),
         ("UPDATE orders o JOIN items i ON[i].id IN {1, i.n} SET o.n = 1", ["orders", "items"]),
         ("UPDATE orders o JOIN items [i]ON o.id IN {i.id, i.n} SET o.n = 1", ["orders", "items"]),
@@ -341,6 +361,7 @@ def test_identifiers_tell_a_column_named_insert_from_the_keyword(
         ),
         ("SELECT * FROM orders WHERE id = 1 FOR UPDATE OF orders", ["orders"]),
         ("GRANT SELECT, UPDATE ON orders TO reporter", []),
+        ("UPDATE OBJECT x SET n = 1", []),
         (
             "ALTER TABLE orders ADD FOREIGN KEY (cid) REFERENCES customers (id) ON UPDATE CASCADE",
             [],
@@ -353,6 +374,11 @@ def test_identifiers_tell_a_column_named_insert_from_the_keyword(
         ("SELECT (SELECT 1) UPDATE orders SET n = 1", []),
         ("WITH c AS (SELECT 1 AS n) SELECT (n) update FROM c ORDER BY a, b", ["c"]),
         ("UPDATE\nFROM orders SET n = 1", ["orders"]),
+        ("INSERT INTO TABLE orders VALUES (1)", ["orders"]),
+        ("INSERT INTO FROM orders", ["orders"]),
+        ("UPDATE JOIN orders SET n = 1", ["orders"]),
+        ("INSERT INTO VALUES (1)", []),
+        ("INSERT INTO SELECT * FROM orders", ["orders"]),
         ("SELECT (SELECT n FROM orders).n", ["orders"]),
         # Outside INSERT, REPLACE and MERGE, INTO is followed by a variable.
         ("SELECT name INTO v FROM orders WHERE id = 1", ["orders"]),

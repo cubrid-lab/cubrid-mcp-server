@@ -40,14 +40,16 @@ _AUDIT_LOGGER_NAME = "cubrid_mcp_server.audit"
 # schema-qualified (``schema.table``). Deliberately conservative — anything that
 # does not match this shape is dropped rather than risk echoing a literal.
 _IDENTIFIER = r'(?:"[A-Za-z_][A-Za-z0-9_]*"|[A-Za-z_][A-Za-z0-9_]*)'
+# A character of a bare name: an ASCII letter, digit, _ or # (orders#archive is one
+# CUBRID name), any character outside ASCII, which CUBRID also reads as part of a name,
+# or $, which CUBRID rejects in a name.
+_NAME_CHAR = r"[A-Za-z0-9_$#\x80-\U0010ffff]"
 # Only a whole name is kept, never a cut-short one. A dot after the name, even past
 # whitespace or a comment, means a qualified name goes on (app.`orders`, whose quoted
-# table part is not kept, or app . orders). After a bare name, so does an ASCII
-# letter, digit, _ or # (orders#archive is one CUBRID name), any character outside
-# ASCII, which CUBRID also reads as part of a name, or $, which CUBRID rejects in a
-# name. A double-quoted name ends at its closing quote ("orders"o is the table
-# orders with the alias o).
-_NAME_END = r'(?!\s*\.)(?:(?<=")|(?![A-Za-z0-9_$#]|[^\x00-\x7f]))'
+# table part is not kept, or app . orders), and so does another character of a bare
+# name. A double-quoted name ends at its closing quote ("orders"o is the table orders
+# with the alias o).
+_NAME_END = rf'(?!\s*\.)(?:(?<=")|(?!{_NAME_CHAR}))'
 # A table name follows FROM or JOIN, the INTO of INSERT, REPLACE or MERGE, or an
 # UPDATE that starts the statement or comes right after its WITH clause (after the
 # closing parenthesis). Elsewhere INTO is followed by a variable (SELECT ... INTO
@@ -55,9 +57,8 @@ _NAME_END = r'(?!\s*\.)(?:(?<=")|(?![A-Za-z0-9_$#]|[^\x00-\x7f]))'
 # OF (FOR UPDATE OF t) or by a keyword (ON UPDATE CASCADE). In UPDATE STATISTICS
 # ON t, STATISTICS is part of the statement, not a table. A table named statistics
 # is still kept (UPDATE app.statistics SET ...), since ON never follows the table
-# name there. SET and a table function (UPDATE a, TABLE({1, 2}) t (x) SET ...) are not
-# tables either, and ALL, ONLY and CLASS come before the name (UPDATE CLASS ONLY a SET
-# ...). The first group is set when the name is the table being written, or listed with it.
+# name there. The first group is set when the name is the table being written, or listed
+# with it.
 #
 # A column can be named insert, replace or merge, or end in one of them, and the
 # name after its INTO is a variable (SELECT t.insert INTO v). The first alternative
@@ -65,24 +66,34 @@ _NAME_END = r'(?!\s*\.)(?:(?<=")|(?![A-Za-z0-9_$#]|[^\x00-\x7f]))'
 # reads any word as a name, and right after #, $ or a character outside ASCII, which
 # continue a name (see _NAME_END). Everywhere else CUBRID reserves the three words. A name
 # can also start with one of them, or with UPDATE, and go on after a no-break space.
-#
-# FROM is never the table after UPDATE, so that pair is left to the FROM rule: the record of
-# a rejected UPDATE FROM orders still names orders.
-_UPDATE = rf"(?:\A|\))\s*UPDATE{_NAME_END}(?!\s+FROM\b)"
+_UPDATE = rf"(?:\A|\))\s*UPDATE{_NAME_END}"
+# CUBRID reserves all of these words. The first four stand before the table being written
+# (INSERT INTO ONLY a, UPDATE CLASS ONLY a SET ...). None of the others is a table: an
+# UPDATE goes on after a comma with an index hint too (UPDATE a, USE INDEX (i) SET ...),
+# UPDATE OBJECT x takes a variable, and the rest follow a table that was left out. FROM and
+# JOIN still name their own: the record of a rejected UPDATE FROM orders holds orders.
+_BEFORE_NAME = (
+    rf"(?:\s+(?:ALL|ONLY|CLASS|TABLE){_NAME_END})*+"
+    r"(?!\s+(?:USE|FORCE|IGNORE|OBJECT|FROM|JOIN|SELECT|SET|VALUES)\b)"
+)
 _TABLE_REF = re.compile(
     rf"(?:(?:\.|->)\s*|[#$]|[^\x00-\x7f])(?:INSERT|REPLACE|MERGE)\b"
-    rf"|(?:\b(?:FROM|JOIN)|({_UPDATE}(?:\s+(?:ALL|ONLY|CLASS){_NAME_END})*+"
-    rf"(?!\s+(?:STATISTICS\s+ON\b|SET\b|(?:TABLE|JSON_TABLE|DBLINK)\s*\())"
-    rf"|\b(?:INSERT|REPLACE|MERGE){_NAME_END}\s+INTO))\s+"
+    rf"|(?:\b(?:FROM|JOIN)|({_UPDATE}{_BEFORE_NAME}"
+    rf"(?!\s+(?:STATISTICS\s+ON\b|(?:JSON_TABLE|DBLINK)\s*\())"
+    rf"|\b(?:INSERT|REPLACE|MERGE){_NAME_END}\s+INTO{_BEFORE_NAME}))\s+"
     rf"({_IDENTIFIER}(?:\.{_IDENTIFIER})?){_NAME_END}",
     re.IGNORECASE,
 )
-# The start of an UPDATE, up to the word SET or ON (it can touch a quoted alias: "o"SET) or
-# the first =, ( or {. A comma there always stands between two tables (UPDATE a x, b AS y
-# SET ...). Further on it can also split assignments, arguments or index hints, so a table
-# listed that late is not found.
+# The tables at the start of an UPDATE, read name by name up to the word SET or ON or an
+# opening parenthesis. The word can touch a quoted name ("o"SET"n"), but in quotes, after
+# a dot and at the start of a longer word (set#o) it is a name itself. A comma there stands
+# before the next table (UPDATE a x, b AS y SET ...) or an index hint. Further on it can
+# also split assignments, arguments or hints, so a table listed that late is not found. The
+# *+ keeps the scan from stepping back into a word, which would also be slow.
 _UPDATE_START = re.compile(
-    rf'{_UPDATE}(?:[\s"\x00]+(?!(?:SET|ON)\s)[^\s"\x00=({{]*)+', re.IGNORECASE
+    rf'{_UPDATE}(?:"\w*"|(?:\.\s*|(?!(?:SET|ON)(?!{_NAME_CHAR}))){_NAME_CHAR}+|[\s.,@\x00])*+'
+    r"(?=SET|ON|\()",
+    re.IGNORECASE,
 )
 _WITH = re.compile(r"\s*WITH\b", re.IGNORECASE)
 _LEADING_WORD = re.compile(r"[A-Za-z]+")
