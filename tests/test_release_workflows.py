@@ -656,7 +656,7 @@ def test_prepare_step_order_matches_pycubrid() -> None:
     assert prepare[5]["if"] == "steps.release.outputs.pr != ''"
     assert prepare[6]["if"] == "steps.release.outputs.pr != ''"
     assert prepare[4]["uses"] == (
-        "googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7"
+        "googleapis/release-please-action@27f1e904f8f8f51ba798e71484ab92895a74d0dc"
     )
     assert prepare[4]["with"] == {
         "config-file": "release-please-config.json",
