@@ -96,7 +96,7 @@ Configure broker connection timeouts and response limits globally or per named c
 
 ### Added
 
-- Configure CUBRID_MCP_CONNECT_TIMEOUT (positive finite seconds, default 10), CUBRID_MCP_MAX_ROW_COUNT_TABLES (positive integer, default 50), and CUBRID_MCP_MAX_INLINE_BINARY_BYTES (nonnegative, default 256; zero summarizes nonempty values). Named equivalents use CUBRID_<NAME>_MCP_*; invalid values fail at startup [#454](https://github.com/cubrid-lab/cubrid-mcp-server/pull/454) by @yeongseon.
+- Configure `CUBRID_MCP_CONNECT_TIMEOUT` (positive finite seconds, default 10), `CUBRID_MCP_MAX_ROW_COUNT_TABLES` (positive integer, default 50), and `CUBRID_MCP_MAX_INLINE_BINARY_BYTES` (nonnegative, default 256; zero summarizes nonempty values). Named equivalents use `CUBRID_<NAME>_MCP_*`; invalid values fail at startup [#454](https://github.com/cubrid-lab/cubrid-mcp-server/pull/454) by @yeongseon.
 
 ### Documentation
 
