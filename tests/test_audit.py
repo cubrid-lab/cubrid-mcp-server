@@ -237,6 +237,53 @@ def test_identifiers_record_insert_and_update_targets(sql: str, expected: list[s
 @pytest.mark.parametrize(
     ("sql", "expected"),
     [
+        ("UPDATE orders, items SET items.n = 1 WHERE orders.id = items.id", ["orders", "items"]),
+        ("update orders o,app.items as i set i.n = 1, i.m = 2", ["orders", "app.items"]),
+        (
+            "UPDATE orders o\n  , /* c */ items i\n  , customers\nSET o.n = 1, i.n = 2",
+            ["orders", "items", "customers"],
+        ),
+        ("WITH c AS (SELECT 1, 2 FROM x) UPDATE orders, items SET n = 1", ["x", "orders", "items"]),
+        ("UPDATE orders CROSS JOIN items, customers SET n = 1", ["orders", "items", "customers"]),
+        ("UPDATE classes set#o, settings SET settings.n = 1", ["classes", "settings"]),
+        ("UPDATE orders, SET n = 1", ["orders"]),
+        # ALL, ONLY and CLASS come before the name (a no-break space is part of one), and a
+        # table function is not a table.
+        ("UPDATE ALL orders SET n = 1", ["orders"]),
+        ("UPDATE CLASS ONLY orders, ONLY items SET items.n = 1", ["orders", "items"]),
+        ("UPDATE ALL [orders], items SET items.n = 1", ["items"]),
+        ("UPDATE all\u00a0x SET n = 1", []),
+        ("UPDATE orders, TABLE({1, 2}) t (x) SET orders.n = t.x", ["orders"]),
+        ("UPDATE orders, JSON_TABLE('[1]', '$' COLUMNS (x INT PATH '$')) j SET n = x", ["orders"]),
+        ("UPDATE orders, dblink (srv, 'SELECT 1, 2') AS d (x INT, y INT) SET n = x", ["orders"]),
+        ("UPDATE dblink, json_table j SET j.n = 1", ["dblink", "json_table"]),
+        # Every table goes through the same checks as the first one.
+        (f'UPDATE orders "a, b", "{_NAME_SHAPED_SECRET}" SET n = 1', ["orders"]),
+        (f'UPDATE "{_NAME_SHAPED_SECRET}" o, items SET items.n = 1', ["items"]),
+        ("UPDATE [orders] o, items#old i, `customers`, app.items SET n = 1", ["app.items"]),
+        # Further on, a comma does not have to stand between two tables.
+        ("UPDATE orders SET a = 1, b = 2, (c, d) = (SELECT 3, 4)", ["orders"]),
+        ("UPDATE orders SET a, b = 1, 2", ["orders"]),
+        ("UPDATE orders [o]SET a = 1, b = 2", ["orders"]),
+        ("UPDATE orders o JOIN items [i]ON o.id IN {i.id, i.n} SET o.n = 1", ["orders", "items"]),
+        ("UPDATE orders USE INDEX (a, b), FORCE INDEX (c) SET n = 1", ["orders"]),
+        (
+            f"UPDATE orders o JOIN items i ON i.s LIKE 'it's, {_NAME_SHAPED_SECRET}' SET n = 1",
+            ["orders", "items"],
+        ),
+        ("INSERT INTO orders (a) VALUES (1) ON DUPLICATE KEY UPDATE a = 2, b = 3", ["orders"]),
+        # An alias that starts with UPDATE is not the keyword (# is part of the name).
+        ("SELECT (n) update#n, items FROM orders", ["orders"]),
+    ],
+)
+def test_identifiers_record_every_table_an_update_lists(sql: str, expected: list[str]) -> None:
+    # UPDATE a, b SET b.n = 1 writes b, so recording only a would name the wrong table.
+    assert _identifiers(sql) == expected
+
+
+@pytest.mark.parametrize(
+    ("sql", "expected"),
+    [
         # CUBRID reads any word after a dot or an arrow as a name, so insert, replace
         # and merge are columns here, and v is the variable their value goes into.
         ("SELECT t.insert INTO v FROM orders t", ["orders"]),

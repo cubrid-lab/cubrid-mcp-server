@@ -55,20 +55,28 @@ _NAME_END = r'(?!\s*\.)(?:(?<=")|(?![A-Za-z0-9_$#]|[^\x00-\x7f]))'
 # OF (FOR UPDATE OF t) or by a keyword (ON UPDATE CASCADE). In UPDATE STATISTICS
 # ON t, STATISTICS is part of the statement, not a table. A table named statistics
 # is still kept (UPDATE app.statistics SET ...), since ON never follows the table
-# name there. The first group is set when the name is the table being written.
+# name there. SET and a table function (UPDATE a, TABLE({1, 2}) t (x) SET ...) are not
+# tables either, and ALL, ONLY and CLASS come before the name (UPDATE CLASS ONLY a SET
+# ...). The first group is set when the name is the table being written, or listed with it.
 #
 # A column can be named insert, replace or merge, or end in one of them, and the
 # name after its INTO is a variable (SELECT t.insert INTO v). The first alternative
 # takes such a word out and records nothing: after a dot or an arrow, where CUBRID
 # reads any word as a name, and right after #, $ or a character outside ASCII, which
 # continue a name (see _NAME_END). Everywhere else CUBRID reserves the three words.
+_UPDATE = r"(?:\A|\))\s*UPDATE"
 _TABLE_REF = re.compile(
     rf"(?:(?:\.|->)\s*|[#$]|[^\x00-\x7f])(?:INSERT|REPLACE|MERGE)\b"
-    rf"|(?:\b(?:FROM|JOIN)|((?:\A|\))\s*UPDATE(?!\s+STATISTICS\s+ON\b)"
+    rf"|(?:\b(?:FROM|JOIN)|({_UPDATE}(?:\s+(?:ALL|ONLY|CLASS){_NAME_END})*+"
+    rf"(?!\s+(?:STATISTICS\s+ON\b|SET\b|(?:TABLE|JSON_TABLE|DBLINK)\s*\())"
     rf"|\b(?:INSERT|REPLACE|MERGE)\s+INTO))\s+"
     rf"({_IDENTIFIER}(?:\.{_IDENTIFIER})?){_NAME_END}",
     re.IGNORECASE,
 )
+# The start of an UPDATE, up to the word SET or ON or the first =, ( or {. A comma there
+# always stands between two tables (UPDATE a x, b AS y SET ...). Further on it can also
+# split assignments, arguments or index hints, so a table listed that late is not found.
+_UPDATE_START = re.compile(rf"{_UPDATE}(?:\s+(?!(?:SET|ON)\s)[^\s=({{]+)+", re.IGNORECASE)
 _LEADING_WORD = re.compile(r"[A-Za-z]+")
 
 # A double-quoted name that :data:`_IDENTIFIER` can match. Any other quoted text
@@ -138,9 +146,10 @@ def _category(sql: str | None) -> str | None:
 def _identifiers(sql: str | None) -> list[str]:
     """Extract table identifiers via a strict regex: the names after ``FROM`` and
     ``JOIN``, after the ``INTO`` of ``INSERT``, ``REPLACE`` and ``MERGE``, and
-    after an ``UPDATE`` that starts the statement or follows its ``WITH`` clause
-    (the ``STATISTICS`` of ``UPDATE STATISTICS ON`` is not a table, and neither is
-    the ``v`` of ``SELECT t.insert INTO v``, which reads a column into a variable).
+    after an ``UPDATE`` that starts the statement or follows its ``WITH`` clause,
+    with the other tables in ``UPDATE a, b SET ...`` (the ``STATISTICS`` of ``UPDATE
+    STATISTICS ON`` is not a table, and neither is the ``v`` of ``SELECT t.insert
+    INTO v``, which reads a column into a variable).
 
     Anything not matching :data:`_IDENTIFIER` is ignored, so values, quoted
     string literals, and expressions are never surfaced. After ``INTO`` and
@@ -154,7 +163,11 @@ def _identifiers(sql: str | None) -> list[str]:
     if not sql:
         return []
     seen: dict[str, None] = {}
-    for target, raw in _TABLE_REF.findall(_fill_noise(sql, quoted_fill=_DROPPED)):
+    text = _fill_noise(sql, quoted_fill=_DROPPED)
+    # Give each table in UPDATE a, b SET ... an UPDATE of its own. The parenthesis stands
+    # for the end of a WITH clause, where _TABLE_REF takes an UPDATE too.
+    text = _UPDATE_START.sub(lambda start: start[0].replace(",", ")UPDATE "), text)
+    for target, raw in _TABLE_REF.findall(text):
         if not raw:
             # The word belongs to a column name (t.insert), so no table follows it.
             continue
