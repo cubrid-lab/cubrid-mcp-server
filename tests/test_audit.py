@@ -236,6 +236,14 @@ def test_identifiers_ignore_double_quoted_text_that_is_not_a_name() -> None:
             "with x as (select (n) update\u00a0m from orders) update items set n = 1",
             ["orders", "items"],
         ),
+        (
+            "with x as (select (n) update#m, b from t1 join t2 on 1 = 1) update t3 set n = 1",
+            ["t1", "t2", "t3"],
+        ),
+        (
+            "with x as (select (n)\u00a0update, b from t1 join t2 on 1 = 1) update t3 set n = 1",
+            ["t1", "t2", "t3"],
+        ),
     ],
 )
 def test_identifiers_record_insert_and_update_targets(sql: str, expected: list[str]) -> None:
@@ -267,6 +275,8 @@ def test_identifiers_record_insert_and_update_targets(sql: str, expected: list[s
         ("UPDATE orders, SET n = 1", ["orders"]),
         # SET and ON are names in quotes, after a dot and at the start of a longer word.
         ("UPDATE orders set\u00a0o, items SET items.n = 1", ["orders", "items"]),
+        ("UPDATE orders \u00a0set, items, app.\u2003 SET items.n = 1", ["orders", "items"]),
+        ("UPDATE orders o, items i SET[i].n = 1", ["orders", "items"]),
         ('UPDATE orders "set", items"on", customers SET n = 1', ["orders", "items", "customers"]),
         ("UPDATE app .\n  on o, items SET items.n = 1", ["items"]),
         ('UPDATE app . "orders" o, items@srv, customers SET n = 1', ["items", "customers"]),
@@ -434,6 +444,7 @@ def test_identifiers_skip_update_statistics_but_keep_a_table_named_statistics(
         ),
         # The name is dropped whole: its last part is not read as a JOIN.
         (f'UPDATE "app".join "{_NAME_SHAPED_SECRET}" SET n = 1', []),
+        (f'UPDATE only.join "{_NAME_SHAPED_SECRET}" SET n = 1', ["only.join"]),
         # The rest of the statement is read as before, and a bare name is kept when
         # only its alias is quoted.
         (f'INSERT INTO "{_NAME_SHAPED_SECRET}" SELECT * FROM orders', ["orders"]),
@@ -483,6 +494,25 @@ def test_identifiers_drop_a_quoted_name_without_taking_the_next_word(
         ("SELECT * FROM orders\u00a0x", []),
         ("UPDATE orders$x SET n = 1", []),
         ('SELECT * FROM "app".orders#archive', []),
+        # It is passed over with all its parts, so none of them is read as a keyword (a space
+        # outside ASCII, such as a no-break space, is part of a CUBRID name).
+        (f'SELECT * FROM app.join\u00a0"{_NAME_SHAPED_SECRET}"', []),
+        (f'SELECT * FROM "app".join\u2003 "{_NAME_SHAPED_SECRET}"', []),
+        (f'SELECT * FROM app . join "{_NAME_SHAPED_SECRET}"', []),
+        (f'INSERT INTO join\u00a0x.join "{_NAME_SHAPED_SECRET}" VALUES (1)', []),
+        ("UPDATE from\u00a0from JOIN orders ON 1 = 1 SET orders.n = 1", ["orders"]),
+        ("UPDATE \u00a0from JOIN orders ON 1 = 1 SET orders.n = 1", ["orders"]),
+        # It ends where CUBRID ends it, and what follows is read as before.
+        ('SELECT * FROM orders#x"o"JOIN items ON 1 = 1', ["items"]),
+        ('UPDATE app . "orders"JOIN items ON 1 = 1 SET items.n = 1', ["items"]),
+        ("SELECT * FROM app.\u2003 JOIN orders ON 1 = 1", ["orders"]),
+        ("SELECT * FROM 1. JOIN orders", ["orders"]),
+        ("SELECT * FROM app.1. JOIN orders", ["orders"]),
+        # Such a space does not separate a keyword from the table being written.
+        ("UPDATE \u00a0orders, items SET items.n = 1", ["items"]),
+        ("UPDATE \u00a0only x SET n = 1", []),
+        ("INSERT INTO\u3000orders SELECT * FROM a", ["a"]),
+        ("INSERT INTO join\u00a0orders SELECT * FROM a", ["a"]),
         # A schema whose table part is not kept is not recorded as the table, and
         # neither is one that whitespace or a comment parts from its dot.
         ("UPDATE app.`orders` SET n = 1", []),
