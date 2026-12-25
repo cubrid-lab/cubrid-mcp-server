@@ -200,7 +200,7 @@ Serial discovery distinguishes a catalog-column rejection from connection failur
 
 ### CI
 
-- Require traceable review evidence and reject missing reviewer identities or empty review replies [#341](https://github.com/cubrid-lab/cubrid-mcp-server/pull/341), [#347](https://github.com/cubrid-lab/cubrid-mcp-server/pull/347), [#349](https://github.com/cubrid-lab/cubrid-mcp-server/pull/349) by @yeongseon.
+- Require traceable review evidence, reject missing reviewer identities and ignore empty Copilot reply-only records [#341](https://github.com/cubrid-lab/cubrid-mcp-server/pull/341), [#347](https://github.com/cubrid-lab/cubrid-mcp-server/pull/347), [#349](https://github.com/cubrid-lab/cubrid-mcp-server/pull/349) by @yeongseon.
 - Run site-notice checks and add offline agent-evaluation fixtures, redaction/cleanup tasks and summaries [#362](https://github.com/cubrid-lab/cubrid-mcp-server/pull/362), [#363](https://github.com/cubrid-lab/cubrid-mcp-server/pull/363), [#364](https://github.com/cubrid-lab/cubrid-mcp-server/pull/364), [#365](https://github.com/cubrid-lab/cubrid-mcp-server/pull/365), [#366](https://github.com/cubrid-lab/cubrid-mcp-server/pull/366) by @yeongseon.
 - Update development and CI dependencies [#370](https://github.com/cubrid-lab/cubrid-mcp-server/pull/370), [#371](https://github.com/cubrid-lab/cubrid-mcp-server/pull/371), [#372](https://github.com/cubrid-lab/cubrid-mcp-server/pull/372) by Dependabot.
 
@@ -217,7 +217,7 @@ Owner-qualified table names are returned on CUBRID 11.2+; read-only SQL checks a
 ### Upgrade notes
 
 - Accept `owner.table` in schema and row-count responses; bare names still work when unambiguous or owned by the configured user. CUBRID 10.2/11.0 retain earlier naming [#307](https://github.com/cubrid-lab/cubrid-mcp-server/pull/307) by @yeongseon.
-- Reject CALL, EVALUATE, KILL, counter writes and serial advances even with whitelist disabled; use `execute_write` for supported DML and `CURRENT_VALUE` for serial reads [#302](https://github.com/cubrid-lab/cubrid-mcp-server/pull/302), [#304](https://github.com/cubrid-lab/cubrid-mcp-server/pull/304), [#305](https://github.com/cubrid-lab/cubrid-mcp-server/pull/305) by @yeongseon.
+- Reject CALL, EVALUATE, KILL, counter writes and serial advances in `execute_query` even with its whitelist disabled; use `execute_write` for supported DML and `CURRENT_VALUE` for serial reads [#302](https://github.com/cubrid-lab/cubrid-mcp-server/pull/302), [#304](https://github.com/cubrid-lab/cubrid-mcp-server/pull/304), [#305](https://github.com/cubrid-lab/cubrid-mcp-server/pull/305) by @yeongseon.
 
 ### Removed
 
