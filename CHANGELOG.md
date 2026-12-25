@@ -168,7 +168,7 @@ Make integration tests reproducible and record per-run results. Upgrade directly
 ### Upgrade notes
 
 - Use `make install` or `python -m pip install -e . --group dev` (pip 25.1+); the old dev extra is removed [#400](https://github.com/cubrid-lab/cubrid-mcp-server/pull/400) by @yeongseon.
-- `make integration` requires Docker and Compose v2, starts a run-owned CUBRID 11.4 demodb, ignores external credentials and cleans up. Set CUBRID_TEST_PORT (default 33000; INTEGRATION_PORT takes precedence), or use integration-local [#380](https://github.com/cubrid-lab/cubrid-mcp-server/pull/380), [#401](https://github.com/cubrid-lab/cubrid-mcp-server/pull/401), [#408](https://github.com/cubrid-lab/cubrid-mcp-server/pull/408) by @yeongseon.
+- `make integration` requires Docker and Compose v2, starts a run-owned CUBRID 11.4 `demodb`, ignores external credentials and cleans up. Set `CUBRID_TEST_PORT` (default 33000; `INTEGRATION_PORT` takes precedence), or run `make integration-local` against an existing database [#380](https://github.com/cubrid-lab/cubrid-mcp-server/pull/380), [#401](https://github.com/cubrid-lab/cubrid-mcp-server/pull/401), [#408](https://github.com/cubrid-lab/cubrid-mcp-server/pull/408) by @yeongseon.
 
 ### Changed
 
