@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.8.2](https://github.com/cubrid-lab/cubrid-mcp-server/compare/v0.8.1...v0.8.2) (2026-12-25)
+
+
+### Fixed
+
+* **audit:** do not scan SQL rejected for its length ([#670](https://github.com/cubrid-lab/cubrid-mcp-server/issues/670)) ([dad5e18](https://github.com/cubrid-lab/cubrid-mcp-server/commit/dad5e18fd40a13c42d436b32180bffbc311ad8b3))
+
+
+### Documentation
+
+* condense v0.8.1 release notes ([#660](https://github.com/cubrid-lab/cubrid-mcp-server/issues/660)) ([b2f1ed2](https://github.com/cubrid-lab/cubrid-mcp-server/commit/b2f1ed2c6ecf047c4d6cb0525a2db69bd5dec7fb))
+* link the organization PR review standard ([#657](https://github.com/cubrid-lab/cubrid-mcp-server/issues/657)) ([3c0dc3b](https://github.com/cubrid-lab/cubrid-mcp-server/commit/3c0dc3bbd03cdfc06639106fda3023e1d27115aa))
+* normalize release notes for v0.1.0, v0.2.1, v0.3.0, v0.3.1, v0.4.0 ([#663](https://github.com/cubrid-lab/cubrid-mcp-server/issues/663)) ([8ade03e](https://github.com/cubrid-lab/cubrid-mcp-server/commit/8ade03edc09f39009f7ac0814ae112c3d4eb7845))
+* normalize release notes for v0.5.0 ([#664](https://github.com/cubrid-lab/cubrid-mcp-server/issues/664)) ([6c16114](https://github.com/cubrid-lab/cubrid-mcp-server/commit/6c16114170e5083a2e63305287d62e935a935668))
+* normalize release notes for v0.5.1, v0.5.2 ([#665](https://github.com/cubrid-lab/cubrid-mcp-server/issues/665)) ([546aa82](https://github.com/cubrid-lab/cubrid-mcp-server/commit/546aa82c7e818c0fbc6d64e02f8c680106c48186))
+* normalize release notes for v0.5.4, v0.5.5, v0.5.6 ([#666](https://github.com/cubrid-lab/cubrid-mcp-server/issues/666)) ([fab3ebc](https://github.com/cubrid-lab/cubrid-mcp-server/commit/fab3ebc942b9a1d8050a7149b8b1e1e1cda300a0))
+* normalize release notes for v0.6.0, v0.7.0 ([#667](https://github.com/cubrid-lab/cubrid-mcp-server/issues/667)) ([5551399](https://github.com/cubrid-lab/cubrid-mcp-server/commit/5551399ace83533d167ff1c700b959492dc5bbc2))
+* normalize v0.8.0 release notes ([#662](https://github.com/cubrid-lab/cubrid-mcp-server/issues/662)) ([9eb2aef](https://github.com/cubrid-lab/cubrid-mcp-server/commit/9eb2aefe14570ff6888f8685a2b68c009b26dfc5))
+* say the tool-choice table is intended for reads, enforced by the account ([#656](https://github.com/cubrid-lab/cubrid-mcp-server/issues/656)) ([1af2c44](https://github.com/cubrid-lab/cubrid-mcp-server/commit/1af2c441855b5ed41cec9ccbf87a72919aa58822))
+
 ## [0.8.1](https://github.com/cubrid-lab/cubrid-mcp-server/compare/v0.8.0...v0.8.1) (2026-12-07)
 
 
