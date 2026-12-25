@@ -82,3 +82,26 @@ def test_no_args_still_reports_config_error(
         server.main([])
     assert excinfo.value.code == 1
     assert "configuration error: missing CUBRID_HOST" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("argv", [["--help", "--version"], ["--version", "--help"]])
+def test_help_wins_when_both_help_and_version_are_given(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], argv: list[str]
+) -> None:
+    called: list[str] = []
+    monkeypatch.setattr(
+        server.AppContext,
+        "from_env",
+        classmethod(lambda cls, env=None: called.append("from_env")),
+    )
+    monkeypatch.setattr(server.mcp, "run", lambda: called.append("run"))
+
+    with pytest.raises(SystemExit) as excinfo:
+        server.main(argv)
+
+    assert excinfo.value.code == 0
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert "usage: cubrid-mcp-server" in captured.err
+    assert f"cubrid-mcp-server {__version__}" not in captured.err
+    assert called == []
