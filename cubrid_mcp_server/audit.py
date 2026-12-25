@@ -128,6 +128,9 @@ class _Outcome:
 
     row_count: int | None = None
     truncated: bool | None = None
+    #: Set by a caller that rejects the statement before running it for being too
+    #: long, so a failure record keeps only its length instead of lexing the SQL.
+    skip_sql_analysis: bool = False
 
 
 class AuditLogger:
@@ -166,16 +169,22 @@ class AuditLogger:
         truncated: bool | None = None,
         duration_ms: int | None = None,
         error_type: str | None = None,
+        analyze_sql: bool = True,
     ) -> None:
-        """Emit a single JSON audit record (no-op when disabled)."""
+        """Emit a single JSON audit record (no-op when disabled).
+
+        ``analyze_sql=False`` leaves ``category`` empty and ``identifiers`` empty and
+        records only the numeric ``sql_length``, so a statement rejected for being
+        oversized is never scanned.
+        """
         if not self.enabled:
             return
         payload: dict[str, Any] = {
             "event": "statement",
             "tool": tool,
             "status": status,
-            "category": _category(sql),
-            "identifiers": _identifiers(sql),
+            "category": _category(sql) if analyze_sql else None,
+            "identifiers": _identifiers(sql) if analyze_sql else [],
             "sql_length": len(sql) if sql is not None else None,
             "row_count": row_count,
             "truncated": truncated,
@@ -203,6 +212,7 @@ class AuditLogger:
                 sql=sql,
                 duration_ms=int((time.perf_counter() - start) * 1000),
                 error_type=sanitize_error(exc),
+                analyze_sql=not outcome.skip_sql_analysis,
             )
             raise
         else:

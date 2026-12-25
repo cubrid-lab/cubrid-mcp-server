@@ -16,7 +16,7 @@ from urllib.parse import quote
 from fastmcp import FastMCP
 
 from cubrid_mcp_server import __version__
-from cubrid_mcp_server.audit import AuditLogger
+from cubrid_mcp_server.audit import AuditLogger, _Outcome
 from cubrid_mcp_server.config import Config, ConfigError, _parse_bool
 from cubrid_mcp_server.context import AppContext
 from cubrid_mcp_server.database import Database, sanitize_error
@@ -75,6 +75,20 @@ def _audit(connection: str | None = None) -> AuditLogger:
     if audit is None:
         raise RuntimeError("AppContext.audit_for() returned no audit logger")
     return audit
+
+
+def _check_sql_length(sql: str, config: Config, outcome: _Outcome) -> None:
+    """Reject ``sql`` longer than ``CUBRID_MCP_MAX_SQL_LENGTH``.
+
+    Marks ``outcome`` first so the audit record for this rejection keeps only the
+    numeric length and does not lex the oversized text for a category or tables.
+    """
+    if len(sql) > config.max_sql_length:
+        outcome.skip_sql_analysis = True
+        raise ValueError(
+            f"SQL exceeds maximum length of {config.max_sql_length} characters "
+            f"(CUBRID_MCP_MAX_SQL_LENGTH)"
+        )
 
 
 class _Table(NamedTuple):
@@ -360,11 +374,7 @@ def explain_query(sql: str, connection: str | None = None) -> dict[str, Any]:
         if not cleaned:
             raise ValueError("empty SQL statement")
         config = _cfg(connection)
-        if len(cleaned) > config.max_sql_length:
-            raise ValueError(
-                f"SQL exceeds maximum length of {config.max_sql_length} characters "
-                f"(CUBRID_MCP_MAX_SQL_LENGTH)"
-            )
+        _check_sql_length(cleaned, config, outcome)
         if statement_keyword(cleaned) not in {"SELECT", "WITH"}:
             raise ValueError("explain_query only accepts SELECT or WITH statements")
         # explain_query is *intentionally* always read-only, regardless of
@@ -542,11 +552,7 @@ def execute_query(sql: str, connection: str | None = None) -> dict[str, Any]:
     db = _db(connection)
     config = _cfg(connection)
     with _audit(connection).track("execute_query", sql) as outcome:
-        if len(sql) > config.max_sql_length:
-            raise ValueError(
-                f"SQL exceeds maximum length of {config.max_sql_length} characters "
-                f"(CUBRID_MCP_MAX_SQL_LENGTH)"
-            )
+        _check_sql_length(sql, config, outcome)
         if config.readonly:
             ensure_read_only(sql)
         else:
@@ -630,11 +636,7 @@ def execute_write(sql: str, connection: str | None = None) -> dict[str, Any]:
                 "(set CUBRID_MCP_WRITE=1, or CUBRID_<NAME>_MCP_WRITE=1 for a "
                 "named connection, to enable)"
             )
-        if len(sql) > config.max_sql_length:
-            raise ValueError(
-                f"SQL exceeds maximum length of {config.max_sql_length} characters "
-                f"(CUBRID_MCP_MAX_SQL_LENGTH)"
-            )
+        _check_sql_length(sql, config, outcome)
         ensure_write_allowed(sql)
         affected = db.execute_write(sql)
         outcome.row_count = affected
