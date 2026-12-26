@@ -463,6 +463,46 @@ def test_identifiers_skip_a_double_quoted_insert_or_update_target(
 @pytest.mark.parametrize(
     ("sql", "expected"),
     [
+        # The plain search takes the from of x#from for the keyword and app.join for its table,
+        # so it never reaches the quoted word. The rules for whole names pass over x#from, and
+        # then the join of app.join looks like the keyword.
+        (f'SELECT * FROM x#from app.join "{_NAME_SHAPED_SECRET}"', []),
+        (f'UPDATE x#from app.join "{_NAME_SHAPED_SECRET}" SET n = 1', []),
+        (
+            f'SELECT * FROM x#from app.join "{_NAME_SHAPED_SECRET}" -- JOIN "{_NAME_SHAPED_SECRET}"',
+            [],
+        ),
+        # Behind a name that is not kept, the plain search takes the JOIN or FROM for the table.
+        (f'SELECT * FROM [orders] JOIN "{_NAME_SHAPED_SECRET}" ON 1 = 1', []),
+        (f'SELECT t.join [x] FROM app."{_NAME_SHAPED_SECRET}" t', []),
+        # A no-break space separates two words for the plain search, as before.
+        (f'SELECT * FROM [orders]\u00a0JOIN "{_NAME_SHAPED_SECRET}" ON 1 = 1', []),
+        (f'SELECT * FROM [orders] JOIN\u00a0"{_NAME_SHAPED_SECRET}" ON 1 = 1', []),
+        (f'INSERT INTO xfrom\u00a0from join "{_NAME_SHAPED_SECRET}" VALUES (1)', []),
+        # A quoted table that both searches find is recorded. A bare one needs only _TABLE_REF.
+        ('select * from "orders" o join app."items" i on o.id = i.id', ["orders", "app.items"]),
+        (
+            'INSERT INTO "orders" SELECT i.id FROM items i JOIN "orders" o ON 1 = 1',
+            ["items", "orders"],
+        ),
+        (
+            'UPDATE "orders" SET n = (SELECT 1 FROM items i JOIN "orders" o ON 1 = 1)',
+            ["items", "orders"],
+        ),
+        ('SELECT * FROM [orders] JOIN items ON 1 = 1 JOIN "parts" ON 1 = 1', ["items", "parts"]),
+    ],
+)
+def test_identifiers_record_no_quoted_word_that_a_plain_from_or_join_search_misses(
+    sql: str, expected: list[str]
+) -> None:
+    # The rules for whole names must not lead to a quoted word, which can be a string literal
+    # (ansi_quotes=no), that a plain search for FROM and JOIN never recorded.
+    assert _identifiers(sql) == expected
+
+
+@pytest.mark.parametrize(
+    ("sql", "expected"),
+    [
         # A bracket, backtick or non-strict double-quoted name is not kept, and the
         # word after it must not be taken for the table in its place.
         ("UPDATE `orders` SET a = 1", []),
@@ -498,6 +538,7 @@ def test_identifiers_drop_a_quoted_name_without_taking_the_next_word(
         # outside ASCII, such as a no-break space, is part of a CUBRID name).
         (f'SELECT * FROM app.join\u00a0"{_NAME_SHAPED_SECRET}"', []),
         (f'SELECT * FROM "app".join\u2003 "{_NAME_SHAPED_SECRET}"', []),
+        ('SELECT * FROM "app".join\u2003 o', []),
         (f'SELECT * FROM app . join "{_NAME_SHAPED_SECRET}"', []),
         (f'INSERT INTO join\u00a0x.join "{_NAME_SHAPED_SECRET}" VALUES (1)', []),
         ("UPDATE from\u00a0from JOIN orders ON 1 = 1 SET orders.n = 1", ["orders"]),
@@ -714,12 +755,18 @@ def test_execute_write_audit_record_names_the_target_table(
         # rejected by the server.
         ("execute_write", f'UPDATE "{_NAME_SHAPED_SECRET}" SET n = 1', "DatabaseError"),
         ("execute_write", f'INSERT INTO "{_NAME_SHAPED_SECRET}" VALUES (1)', "DatabaseError"),
+        ("execute_write", f'DELETE FROM x#from app.join "{_NAME_SHAPED_SECRET}"', "DatabaseError"),
         # Rejected before it reaches the server.
         ("execute_write", f'UPDATE "{_NAME_SHAPED_SECRET}" SET n = 1; COMMIT', "UnsafeSQLError"),
         ("execute_query", f'UPDATE "{_NAME_SHAPED_SECRET}" SET n = 1', "UnsafeSQLError"),
+        (
+            "execute_query",
+            f'SELECT * FROM [orders] JOIN "{_NAME_SHAPED_SECRET}"; COMMIT',
+            "UnsafeSQLError",
+        ),
     ],
 )
-def test_error_record_never_names_a_double_quoted_target(
+def test_error_record_never_names_a_dropped_double_quoted_name(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
     tool: str,
@@ -727,8 +774,9 @@ def test_error_record_never_names_a_double_quoted_target(
     error_type: str,
 ) -> None:
     # Tracking starts before the statement is checked or run, so a rejected one is
-    # recorded too. With ansi_quotes=no its double-quoted target is a string
-    # literal, which the record must not repeat.
+    # recorded too. With ansi_quotes=no a double-quoted word is a string literal, and
+    # the record must not repeat one that is the target, or one after FROM or JOIN that
+    # the plain search misses.
     buf = io.StringIO()
     config = replace(_BASE_CONFIG, audit_log=True, write_enabled=True)
     fake = FakeWriteDatabase(error=DatabaseError("write failed: ProgrammingError"))

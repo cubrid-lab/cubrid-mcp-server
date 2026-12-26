@@ -92,6 +92,15 @@ _TABLE_REF = re.compile(
     rf"|{_NAME_PART}(?:{_SPACE}*\.{_SPACE}*{_NAME_PART})*+)",
     re.IGNORECASE,
 )
+# FROM and JOIN as they were read before the rules above. With ansi_quotes=no a double-quoted
+# name is a string literal, so one after these two words is recorded only if this search finds
+# it too: the record then never holds a quoted word that was not recorded before. The rules
+# alone would add the "v" of FROM x#from app.join "v" and of FROM [a] JOIN "v". A change to
+# this pattern, even a stricter one, can add such a word as well.
+_FROM_OR_JOIN = re.compile(
+    rf"\b(?:FROM|JOIN)\s+({_IDENTIFIER}(?:\.{_IDENTIFIER})?)",
+    re.IGNORECASE,
+)
 # The tables at the start of an UPDATE, read name by name up to the word SET or ON or an
 # opening parenthesis. The word can touch a quoted name ("o"SET"n"), but in quotes, after
 # a dot and at the start of a longer word (set#o) it is a name itself. A comma there stands
@@ -182,7 +191,8 @@ def _identifiers(sql: str | None) -> list[str]:
     string literals, and expressions are never surfaced. After ``INTO`` and
     ``UPDATE`` a double-quoted name is ignored too: it is a string literal when
     the server runs with ``ansi_quotes=no``, and a rejected statement is recorded
-    as well. A quoted name that is not kept is dropped together with its place, so
+    as well. After ``FROM`` and ``JOIN`` one is kept only if :data:`_FROM_OR_JOIN`
+    finds it too. A quoted name that is not kept is dropped together with its place, so
     the word after it is not read as the table, and a name that goes on past what
     the regex accepts (``orders#archive``, ``app.[orders]``) is dropped whole
     rather than cut short. Order-preserving and de-duplicated.
@@ -198,12 +208,14 @@ def _identifiers(sql: str | None) -> list[str]:
     # Give each table in UPDATE a, b SET ... an UPDATE of its own. The parenthesis stands
     # for the end of a WITH clause, where _TABLE_REF takes an UPDATE too.
     text = _UPDATE_START.sub(lambda start: start[0].replace(",", ")UPDATE "), text)
+    # The second search lexes the SQL again, so it runs only if there is a quoted name.
+    plain = set(_FROM_OR_JOIN.findall(_strip_noise(sql))) if '"' in text else set()
     for target, raw in _TABLE_REF.findall(text):
         if not raw:
             # A word that belongs to a column name (t.insert), so no table follows it, or a
             # name that is not recorded.
             continue
-        if target and '"' in raw:
+        if '"' in raw and (target or raw not in plain):
             # A string literal with ansi_quotes=no, even where a table name belongs.
             continue
         name = raw.replace('"', "")
