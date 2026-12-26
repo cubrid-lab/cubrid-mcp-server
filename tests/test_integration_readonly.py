@@ -251,23 +251,32 @@ async def test_stdio_client_reads_as_a_select_only_account_and_cannot_write(
     from fastmcp.client.transports import StdioTransport
     from fastmcp.exceptions import ToolError
 
-    # The client library does not hand out the child process, so note it as it starts.
+    # The client library does not hand out the child process, so note it as it starts, and
+    # everything it writes to stdout until it exits.
     children: list[Any] = []
+    stdout = bytearray()
     open_process = anyio.open_process
 
     async def recording_open_process(*args: Any, **kwargs: Any) -> Any:
         child = await open_process(*args, **kwargs)
+        receive = child.stdout.receive
+
+        async def recording_receive(*args: Any) -> bytes:
+            data = await receive(*args)
+            stdout.extend(data)
+            return data
+
+        child.stdout.receive = recording_receive
         children.append(child)
         return child
 
     monkeypatch.setattr(anyio, "open_process", recording_open_process)
 
-    # stdout is only for the protocol. The client reports any other line on it as an exception.
-    stray_output: list[Exception] = []
-
-    async def on_message(message: Any) -> None:
-        if isinstance(message, Exception):
-            stray_output.append(message)
+    def is_protocol_message(line: bytearray) -> bool:
+        try:
+            return json.loads(line)["jsonrpc"] == "2.0"
+        except (ValueError, KeyError, TypeError):
+            return False
 
     transport = StdioTransport(
         command=sys.executable,
@@ -279,8 +288,6 @@ async def test_stdio_client_reads_as_a_select_only_account_and_cannot_write(
             "CUBRID_USER": select_user,
             "CUBRID_PASSWORD": "",
             "CUBRID_DATABASE": os.environ["CUBRID_DATABASE"],
-            # A print() before the server starts serving then reaches the client at once.
-            "PYTHONUNBUFFERED": "1",
             # FastMCP would ask PyPI for a newer version and keep the answer in the home folder.
             "FASTMCP_CHECK_FOR_UPDATES": "off",
         },
@@ -289,7 +296,7 @@ async def test_stdio_client_reads_as_a_select_only_account_and_cannot_write(
     rows_sql = f"SELECT id, label FROM {target_table} ORDER BY id"
     observer = _session()
     try:
-        async with asyncio.timeout(60), Client(transport, message_handler=on_message) as client:
+        async with asyncio.timeout(60), Client(transport) as client:
             tools = {tool.name for tool in await client.list_tools()}
             assert "execute_query" in tools
             assert "execute_write" not in tools
@@ -331,10 +338,13 @@ async def test_stdio_client_reads_as_a_select_only_account_and_cannot_write(
                 await client.call_tool("execute_query", {"sql": f"DELETE FROM {table}"})
             assert _query(observer, rows_sql) == [(1, "first")]
 
-        assert stray_output == []
         # Leaving the client closes the child's stdin, and the child has to exit by itself.
         # One that stays gets a SIGTERM from the client library, and a negative status.
         assert [child.returncode for child in children] == [0]
+        # stdout is only for the protocol, from the first line to the last one before the exit.
+        # An empty recording means the client read it some other way, and proves nothing.
+        assert stdout
+        assert [line for line in stdout.splitlines() if not is_protocol_message(line)] == []
     finally:
         observer.close()
 
