@@ -40,16 +40,90 @@ _AUDIT_LOGGER_NAME = "cubrid_mcp_server.audit"
 # schema-qualified (``schema.table``). Deliberately conservative — anything that
 # does not match this shape is dropped rather than risk echoing a literal.
 _IDENTIFIER = r'(?:"[A-Za-z_][A-Za-z0-9_]*"|[A-Za-z_][A-Za-z0-9_]*)'
+# A character of a bare name: an ASCII letter, digit, _ or # (orders#archive is one
+# CUBRID name), any character outside ASCII, which CUBRID also reads as part of a name,
+# or $, which CUBRID rejects in a name.
+_NAME_CHAR = r"[A-Za-z0-9_$#\x80-\U0010ffff]"
+# What separates two words in CUBRID. \s also matches a no-break space and the other spaces
+# outside ASCII, which are part of a name there. Only FROM and JOIN still use \s, as before.
+_SPACE = r"[ \t\r\n]"
+# Only a whole name is kept, never a cut-short one. A dot after the name, even past
+# whitespace or a comment, means a qualified name goes on (app.`orders`, whose quoted
+# table part is not kept, or app . orders), and so does another character of a bare
+# name. A double-quoted name ends at its closing quote ("orders"o is the table orders
+# with the alias o).
+_NAME_END = rf'(?!{_SPACE}*\.)(?:(?<=")|(?!{_NAME_CHAR}))'
+# One bare or double-quoted part of any name, recorded or not. Only a dot joins two parts, so
+# orders#x"o"JOIN is a name, its alias and a keyword.
+_NAME_PART = rf'(?:(?![0-9]){_NAME_CHAR}++|"\w*")'
+# A table name follows FROM or JOIN, the INTO of INSERT, REPLACE or MERGE, or an
+# UPDATE that starts the statement or comes right after its WITH clause (after the
+# closing parenthesis). Elsewhere INTO is followed by a variable (SELECT ... INTO
+# v, FETCH ... INTO v) and UPDATE by a column (ON DUPLICATE KEY UPDATE n = 1), by
+# OF (FOR UPDATE OF t) or by a keyword (ON UPDATE CASCADE). In UPDATE STATISTICS
+# ON t, STATISTICS is part of the statement, not a table. A table named statistics
+# is still kept (UPDATE app.statistics SET ...), since ON never follows the table
+# name there. The first group is set when the name is the table being written, or listed
+# with it. A name that is not recorded is still consumed, with each part behind a dot. If the
+# search went on inside it, it would take the join of app.join, followed by a no-break
+# space, for the keyword and record the next word.
+#
+# A column can be named insert, replace or merge, or end in one of them, and the
+# name after its INTO is a variable (SELECT t.insert INTO v). The first alternative
+# takes such a word out and records nothing: after a dot or an arrow, where CUBRID
+# reads any word as a name, and right after #, $ or a character outside ASCII, which
+# continue a name (see _NAME_END). Everywhere else CUBRID reserves the three words.
+_UPDATE = rf"(?:\A|\)){_SPACE}*UPDATE{_NAME_END}"
+# CUBRID reserves all of these words. The first four stand before the table being written
+# (INSERT INTO ONLY a, UPDATE CLASS ONLY a SET ...). None of the others is a table: an
+# UPDATE goes on after a comma with an index hint too (UPDATE a, USE INDEX (i) SET ...),
+# UPDATE OBJECT x takes a variable, and the rest follow a table that was left out. FROM and
+# JOIN still name their own: the record of a rejected UPDATE FROM orders holds orders.
+_BEFORE_NAME = (
+    rf"(?:{_SPACE}+(?:ALL|ONLY|CLASS|TABLE){_NAME_END})*+"
+    rf"(?!{_SPACE}+(?:USE|FORCE|IGNORE|OBJECT|FROM|JOIN|SELECT|SET|VALUES)(?!{_NAME_CHAR}))"
+)
 _TABLE_REF = re.compile(
+    rf"(?:(?:\.|->){_SPACE}*|[#$]|[^\x00-\x7f])(?:INSERT|REPLACE|MERGE)\b"
+    rf"|(?:\b(?:FROM|JOIN)\s++|({_UPDATE}{_BEFORE_NAME}"
+    rf"(?!{_SPACE}+(?:STATISTICS{_SPACE}+ON\b|(?:JSON_TABLE|DBLINK){_SPACE}*\())"
+    rf"|\b(?:INSERT|REPLACE|MERGE){_SPACE}+INTO{_BEFORE_NAME}){_SPACE}++)"
+    rf"(?:({_IDENTIFIER}(?:\.{_IDENTIFIER})?){_NAME_END}"
+    rf"|{_NAME_PART}(?:{_SPACE}*\.{_SPACE}*{_NAME_PART})*+)",
+    re.IGNORECASE,
+)
+# FROM and JOIN as they were read before the rules above. With ansi_quotes=no a double-quoted
+# name is a string literal, so one after these two words is recorded only if this search finds
+# it too: the record then never holds a quoted word that was not recorded before. The rules
+# alone would add the "v" of FROM x#from app.join "v" and of FROM [a] JOIN "v". A change to
+# this pattern, even a stricter one, can add such a word as well.
+_FROM_OR_JOIN = re.compile(
     rf"\b(?:FROM|JOIN)\s+({_IDENTIFIER}(?:\.{_IDENTIFIER})?)",
     re.IGNORECASE,
 )
+# The tables at the start of an UPDATE, read name by name up to the word SET or ON or an
+# opening parenthesis. The word can touch a quoted name ("o"SET"n"), but in quotes, after
+# a dot and at the start of a longer word (set#o) it is a name itself. A comma there stands
+# before the next table (UPDATE a x, b AS y SET ...) or an index hint. Further on it can
+# also split assignments, arguments or hints, so a table listed that late is not found. The
+# *+ keeps the scan from stepping back into a word, which would also be slow.
+_UPDATE_START = re.compile(
+    rf'{_UPDATE}(?:"\w*"|(?:\.{_SPACE}*|(?!(?:SET|ON)(?!{_NAME_CHAR}))){_NAME_CHAR}+'
+    rf"|{_SPACE}|[.,@\x00])*+(?=SET|ON|\()",
+    re.IGNORECASE,
+)
+_WITH = re.compile(rf"{_SPACE}*WITH\b", re.IGNORECASE)
 _LEADING_WORD = re.compile(r"[A-Za-z]+")
 
 # A double-quoted name that :data:`_IDENTIFIER` can match. Any other quoted text
 # (a string literal, or a quoted name that could be a literal when the server
 # runs with ``ansi_quotes=no``) is noise.
 _STRICT_QUOTED_IDENTIFIER = re.compile(r'"[A-Za-z_][A-Za-z0-9_]*"')
+
+# Fills a literal or a quoted name that is not kept when identifiers are
+# extracted. No name matches it, so the word after a dropped name is never
+# taken for the table (``UPDATE `orders` SET ...`` must not record ``SET``).
+_DROPPED = "\x00"
 
 
 def _strip_noise(sql: str) -> str:
@@ -66,15 +140,29 @@ def _strip_noise(sql: str) -> str:
     ``'JOIN secret'`` or ``-- JOIN secret`` can never echo an identifier, and a
     leading comment cannot hide or replace the category.
     """
-    noise = [False] * len(sql)
+    return _fill_noise(sql, quoted_fill=" ")
+
+
+def _fill_noise(sql: str, *, quoted_fill: str) -> str:
+    """Blank what :func:`_strip_noise` blanks, choosing the fill for literals.
+
+    A comment becomes spaces, since it separates words the way whitespace does. A
+    literal or a quoted name that is not kept becomes ``quoted_fill``: spaces for
+    :func:`_strip_noise`, :data:`_DROPPED` for identifier extraction. Text that is
+    a literal under either reading gets ``quoted_fill`` even where the other
+    reading sees a comment.
+    """
+    fill: list[str | None] = [None] * len(sql)
     for backslash_escapes in (False, True):
         start = 0
         for kind, text in lex_sql(sql, backslash_escapes=backslash_escapes):
             end = start + len(text)
-            if kind != "code" and not _STRICT_QUOTED_IDENTIFIER.fullmatch(text):
-                noise[start:end] = [True] * len(text)
+            if kind == "comment":
+                fill[start:end] = [f or " " for f in fill[start:end]]
+            elif kind != "code" and not _STRICT_QUOTED_IDENTIFIER.fullmatch(text):
+                fill[start:end] = [quoted_fill] * len(text)
             start = end
-    return "".join(" " if blank else ch for ch, blank in zip(sql, noise))
+    return "".join(ch if f is None else f for ch, f in zip(sql, fill))
 
 
 def _category(sql: str | None) -> str | None:
@@ -92,16 +180,44 @@ def _category(sql: str | None) -> str | None:
 
 
 def _identifiers(sql: str | None) -> list[str]:
-    """Extract table identifiers following ``FROM``/``JOIN`` via a strict regex.
+    """Extract table identifiers via a strict regex: the names after ``FROM`` and
+    ``JOIN``, after the ``INTO`` of ``INSERT``, ``REPLACE`` and ``MERGE``, and
+    after an ``UPDATE`` that starts the statement or follows its ``WITH`` clause,
+    with the other tables in ``UPDATE a, b SET ...`` (the ``STATISTICS`` of ``UPDATE
+    STATISTICS ON`` is not a table, and neither is the ``v`` of ``SELECT t.insert
+    INTO v``, which reads a column into a variable).
 
     Anything not matching :data:`_IDENTIFIER` is ignored, so values, quoted
-    string literals, and expressions are never surfaced. Order-preserving and
-    de-duplicated.
+    string literals, and expressions are never surfaced. After ``INTO`` and
+    ``UPDATE`` a double-quoted name is ignored too: it is a string literal when
+    the server runs with ``ansi_quotes=no``, and a rejected statement is recorded
+    as well. After ``FROM`` and ``JOIN`` one is kept only if :data:`_FROM_OR_JOIN`
+    finds it too. A quoted name that is not kept is dropped together with its place, so
+    the word after it is not read as the table, and a name that goes on past what
+    the regex accepts (``orders#archive``, ``app.[orders]``) is dropped whole
+    rather than cut short. Order-preserving and de-duplicated.
     """
     if not sql:
         return []
     seen: dict[str, None] = {}
-    for raw in _TABLE_REF.findall(_strip_noise(sql)):
+    text = _fill_noise(sql, quoted_fill=_DROPPED)
+    if not _WITH.match(text):
+        # Only a WITH clause can put a parenthesis right before the UPDATE of a statement. In
+        # SELECT (n) update FROM orders, which CUBRID rejects, update is meant as an alias.
+        text = text.replace(")", _DROPPED)
+    # Give each table in UPDATE a, b SET ... an UPDATE of its own. The parenthesis stands
+    # for the end of a WITH clause, where _TABLE_REF takes an UPDATE too.
+    text = _UPDATE_START.sub(lambda start: start[0].replace(",", ")UPDATE "), text)
+    # The second search lexes the SQL again, so it runs only if there is a quoted name.
+    plain = set(_FROM_OR_JOIN.findall(_strip_noise(sql))) if '"' in text else set()
+    for target, raw in _TABLE_REF.findall(text):
+        if not raw:
+            # A word that belongs to a column name (t.insert), so no table follows it, or a
+            # name that is not recorded.
+            continue
+        if '"' in raw and (target or raw not in plain):
+            # A string literal with ansi_quotes=no, even where a table name belongs.
+            continue
         name = raw.replace('"', "")
         if name not in seen:
             seen[name] = None
