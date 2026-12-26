@@ -4,8 +4,9 @@ Every SQL-accepting tool is called through ``mcp.call_tool`` (the path an MCP cl
 takes) against the run-owned CUBRID, with the default configuration: no
 ``CUBRID_MCP_READONLY``, ``CUBRID_MCP_WRITE`` or ``CUBRID_CONNECTIONS``. Each write must
 fail with the documented error, and an independent session then shows that the
-catalog and the rows are unchanged. One test enables ``CUBRID_MCP_WRITE=1`` and writes
-to a uniquely named table that it always drops.
+catalog and the rows are unchanged. Two tests enable ``CUBRID_MCP_WRITE=1`` and write
+to a uniquely named table that is always dropped: one commits a write, the other lets
+the database reject one first (#608).
 
 Run with: pytest -m integration
 """
@@ -86,6 +87,8 @@ def _tool_names() -> set[str]:
 def _live_server(monkeypatch: pytest.MonkeyPatch, **mode: str) -> Iterator[Any]:
     """Point the server at the live database, with only the given mode variables set.
 
+    ``CUBRID_USER`` and ``CUBRID_PASSWORD`` can be given too, to connect as another account.
+
     The server module is reloaded so ``execute_write`` registration follows the
     environment exactly as at process start, and reloaded again afterwards with the
     original environment. Yields the connection's :class:`Config`.
@@ -144,6 +147,28 @@ def target_table() -> Iterator[str]:
             connection.commit()
         finally:
             connection.close()
+
+
+@pytest.fixture
+def insert_user(target_table: str) -> Iterator[str]:
+    """A uniquely named account granted only SELECT and INSERT on ``target_table``."""
+    user = f"mcp_it_ins_{uuid.uuid4().hex[:12]}"
+    connection = _session()
+    try:
+        cursor = connection.cursor()
+        # Fails if the account exists, so only one created here is ever dropped. It has no
+        # password, so none can end up in a report.
+        cursor.execute(f"CREATE USER {user}")
+        connection.commit()
+        try:
+            cursor.execute(f"GRANT SELECT, INSERT ON {target_table} TO {user}")
+            connection.commit()
+            yield user
+        finally:
+            cursor.execute(f"DROP USER {user}")
+            connection.commit()
+    finally:
+        connection.close()
 
 
 def _writes(table: str, probe: str) -> list[tuple[str, str, str]]:
@@ -249,5 +274,51 @@ def test_write_mode_writes_only_dml_to_its_own_table(target_table: str, write_se
         assert _table_exists(observer, target_table)
         rows = _query(observer, f"SELECT * FROM {target_table} ORDER BY id")
         assert rows == [(1, "first"), (2, "second")]
+    finally:
+        observer.close()
+
+
+@skipif_no_cubrid
+def test_rejected_write_rolls_back_and_the_next_one_commits(
+    target_table: str, insert_user: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A duplicate key leaves no row, no lock and a session that still works (#608)."""
+    from cubrid_mcp_server import server
+    from fastmcp.exceptions import ToolError
+
+    table = f"{os.environ['CUBRID_USER']}.{target_table}"
+    rows_sql = f"SELECT id, label FROM {target_table} ORDER BY id"
+    # Opened before the environment names the restricted account.
+    observer = _session()
+    try:
+        with _live_server(
+            monkeypatch, CUBRID_MCP_WRITE="1", CUBRID_USER=insert_user, CUBRID_PASSWORD=""
+        ):
+            connection = server._db().connect()
+            # The first row alone would be fine; the second one breaks the primary key.
+            sql = f"INSERT INTO {table} VALUES (2, 'second'), (1, 'again')"
+            with pytest.raises(ToolError) as rejected:
+                _call("execute_write", {"sql": sql})
+            assert str(rejected.value) == (
+                "Error calling tool 'execute_write': write failed: IntegrityError"
+            )
+            assert _query(observer, rows_sql) == [(1, "first")]
+
+            # CUBRID undoes a rejected statement by itself, so the rows alone don't show the
+            # rollback. Without it the server's session keeps a lock on the table, and this
+            # ALTER (undone below) times out.
+            cursor = observer.cursor()
+            cursor.execute("SET TRANSACTION LOCK TIMEOUT 2")
+            cursor.execute(f"ALTER TABLE {target_table} ADD COLUMN extra INT")
+            cursor.close()
+            observer.rollback()
+
+            result = _call("execute_write", {"sql": f"INSERT INTO {table} VALUES (2, 'second')"})
+            assert result.structured_content == {"affected_rows": 1}
+            assert _query(observer, rows_sql) == [(1, "first"), (2, "second")]
+            result = _call("execute_query", {"sql": f"SELECT id, label FROM {table} ORDER BY id"})
+            assert result.structured_content["rows"] == [[1, "first"], [2, "second"]]
+            # The server kept its connection rather than discarding it.
+            assert server._db().connect() is connection
     finally:
         observer.close()
