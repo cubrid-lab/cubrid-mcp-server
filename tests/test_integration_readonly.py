@@ -7,6 +7,10 @@ fail with the documented error, and an independent session then shows that the
 catalog and the rows are unchanged. One test enables ``CUBRID_MCP_WRITE=1`` and writes
 to a uniquely named table that it always drops.
 
+One test goes the whole way a real client does: it starts ``python -m cubrid_mcp_server``
+as a child process and calls it over stdio, as an account whose only grant is SELECT on
+one table (#606).
+
 Run with: pytest -m integration
 """
 
@@ -14,8 +18,10 @@ from __future__ import annotations
 
 import asyncio
 import importlib
+import json
 import os
 import re
+import sys
 import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -164,6 +170,28 @@ def _writes(table: str, probe: str) -> list[tuple[str, str, str]]:
     ]
 
 
+@pytest.fixture
+def select_user(target_table: str) -> Iterator[str]:
+    """A uniquely named account whose only grant is SELECT on ``target_table``."""
+    user = f"mcp_it_sel_{uuid.uuid4().hex[:12]}"
+    connection = _session()
+    try:
+        cursor = connection.cursor()
+        # Fails if the account exists, so only one created here is ever dropped. It has no
+        # password, so none can end up in a report.
+        cursor.execute(f"CREATE USER {user}")
+        connection.commit()
+        try:
+            cursor.execute(f"GRANT SELECT ON {target_table} TO {user}")
+            connection.commit()
+            yield user
+        finally:
+            cursor.execute(f"DROP USER {user}")
+            connection.commit()
+    finally:
+        connection.close()
+
+
 @skipif_no_cubrid
 def test_default_mode_rejects_writes_through_every_sql_tool(
     target_table: str, default_server: Any
@@ -211,6 +239,119 @@ def test_default_mode_rejects_writes_through_every_sql_tool(
     # Reads keep working on the same shared session.
     result = _call("execute_query", {"sql": f"SELECT label FROM {target_table}"})
     assert result.structured_content["rows"] == [["first"]]
+
+
+@skipif_no_cubrid
+async def test_stdio_client_reads_as_a_select_only_account_and_cannot_write(
+    target_table: str, select_user: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The server runs as a real child process and answers a first query over stdio (#606)."""
+    import anyio
+    from fastmcp import Client
+    from fastmcp.client.transports import StdioTransport
+    from fastmcp.exceptions import ToolError
+    from mcp.types import JSONRPCMessage
+    from pydantic import TypeAdapter
+
+    # The client library does not hand out the child process, so note it as it starts, and
+    # everything it writes to stdout until it exits.
+    children: list[Any] = []
+    stdout = bytearray()
+    open_process = anyio.open_process
+
+    async def recording_open_process(*args: Any, **kwargs: Any) -> Any:
+        child = await open_process(*args, **kwargs)
+        receive = child.stdout.receive
+
+        async def recording_receive(*args: Any) -> bytes:
+            data = await receive(*args)
+            stdout.extend(data)
+            return data
+
+        child.stdout.receive = recording_receive
+        children.append(child)
+        return child
+
+    monkeypatch.setattr(anyio, "open_process", recording_open_process)
+
+    protocol_message: TypeAdapter[Any] = TypeAdapter(JSONRPCMessage)
+
+    def is_protocol_message(line: bytearray) -> bool:
+        try:
+            protocol_message.validate_json(line)
+        except ValueError:
+            return False
+        return True
+
+    transport = StdioTransport(
+        command=sys.executable,
+        args=["-m", "cubrid_mcp_server"],
+        # The child sees no other CUBRID_* variable, so it runs with the default settings.
+        env={
+            "CUBRID_HOST": os.environ["CUBRID_HOST"],
+            "CUBRID_PORT": os.environ.get("CUBRID_PORT", "33000"),
+            "CUBRID_USER": select_user,
+            "CUBRID_PASSWORD": "",
+            "CUBRID_DATABASE": os.environ["CUBRID_DATABASE"],
+            # FastMCP would ask PyPI for a newer version and keep the answer in the home folder.
+            "FASTMCP_CHECK_FOR_UPDATES": "off",
+        },
+        keep_alive=False,
+    )
+    rows_sql = f"SELECT id, label FROM {target_table} ORDER BY id"
+    observer = _session()
+    try:
+        async with asyncio.timeout(60), Client(transport) as client:
+            tools = {tool.name for tool in await client.list_tools()}
+            assert "execute_query" in tools
+            assert "execute_write" not in tools
+
+            result = await client.call_tool("health_check")
+            version = observer.get_server_version()
+            assert result.structured_content == {"ok": True, "server_version": version}
+
+            result = await client.call_tool("all_table_names")
+            # ``owner.table`` from CUBRID 11.2 on. The calls below use the name as listed.
+            [table] = [
+                name
+                for name in result.structured_content["result"]
+                if name.rpartition(".")[2] == target_table
+            ]
+            # CUBRID names the account the server is connected as, and what it may do with the
+            # table: SELECT and nothing else.
+            result = await client.call_tool("execute_query", {"sql": "SHOW GRANTS"})
+            grant = f"GRANT SELECT ON {table} TO {select_user.upper()}"
+            assert [grant] in result.structured_content["rows"]
+
+            result = await client.call_tool("describe_table", {"table_name": table})
+            description = result.structured_content
+            assert description["primary_key"] == ["id"]
+            assert [(column["name"], column["type"]) for column in description["columns"]] == [
+                ("id", "INTEGER"),
+                ("label", "STRING"),
+            ]
+            [resource] = await client.read_resource(f"cubrid://schema/{table}")
+            assert json.loads(resource.text) == description
+
+            assert _query(observer, rows_sql) == [(1, "first")]
+            sql = f"SELECT id, label FROM {table} ORDER BY id"
+            result = await client.call_tool("execute_query", {"sql": sql})
+            assert result.structured_content["rows"] == [[1, "first"]]
+
+            refused = re.escape("'execute_query': DELETE " + _NOT_READ_ONLY)
+            with pytest.raises(ToolError, match=refused):
+                await client.call_tool("execute_query", {"sql": f"DELETE FROM {table}"})
+            assert _query(observer, rows_sql) == [(1, "first")]
+
+        # Leaving the client closes the child's stdin, and the child has to exit by itself.
+        # One that stays gets a SIGTERM from the client library, and a negative status.
+        assert [child.returncode for child in children] == [0]
+        # stdout is only for the protocol, from the first line to the last one before the exit.
+        # An empty recording means the client read it some other way, and proves nothing.
+        assert stdout
+        assert [line for line in stdout.splitlines() if not is_protocol_message(line)] == []
+    finally:
+        observer.close()
 
 
 @skipif_no_cubrid
