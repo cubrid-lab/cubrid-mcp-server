@@ -250,6 +250,8 @@ async def test_stdio_client_reads_as_a_select_only_account_and_cannot_write(
     from fastmcp import Client
     from fastmcp.client.transports import StdioTransport
     from fastmcp.exceptions import ToolError
+    from mcp.types import JSONRPCMessage
+    from pydantic import TypeAdapter
 
     # The client library does not hand out the child process, so note it as it starts, and
     # everything it writes to stdout until it exits.
@@ -272,11 +274,14 @@ async def test_stdio_client_reads_as_a_select_only_account_and_cannot_write(
 
     monkeypatch.setattr(anyio, "open_process", recording_open_process)
 
+    protocol_message: TypeAdapter[Any] = TypeAdapter(JSONRPCMessage)
+
     def is_protocol_message(line: bytearray) -> bool:
         try:
-            return json.loads(line)["jsonrpc"] == "2.0"
-        except (ValueError, KeyError, TypeError):
+            protocol_message.validate_json(line)
+        except ValueError:
             return False
+        return True
 
     transport = StdioTransport(
         command=sys.executable,
