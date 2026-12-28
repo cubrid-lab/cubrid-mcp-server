@@ -206,7 +206,22 @@ Claude Desktop 설정 파일에 추가합니다(Settings → Developer → Edit 
 
 ### Claude Code
 
-프로젝트 루트의 `.mcp.json`에 추가:
+프로젝트 디렉터리에서 서버를 추가합니다. 작은따옴표를 그대로 두세요. 그래야 Claude Code가
+비밀번호 대신 `${CUBRID_PASSWORD}` 참조를 저장하고, 서버를 시작할 때 환경 변수를 읽습니다.
+
+```bash
+claude mcp add \
+  --env CUBRID_HOST=localhost \
+  --env CUBRID_USER=readonly_user \
+  --env 'CUBRID_PASSWORD=${CUBRID_PASSWORD}' \
+  --env CUBRID_DATABASE=mydb \
+  --transport stdio cubrid -- uvx cubrid-mcp-server
+```
+
+Windows에서는 PowerShell에서 줄 끝의 백슬래시를 빼고 한 줄로 실행합니다. 기본값인 로컬 범위는
+서버 설정을 프로젝트 밖의 `~/.claude.json`에 저장합니다. 팀과 공유하려면 프로젝트 루트의
+`.mcp.json`을 사용합니다. 이 파일은 버전 관리에 넣기 위한 파일이므로, 비밀번호를 직접 쓰지 말고
+환경 변수를 참조하세요.
 
 ```json
 {
@@ -217,7 +232,7 @@ Claude Desktop 설정 파일에 추가합니다(Settings → Developer → Edit 
       "env": {
         "CUBRID_HOST": "localhost",
         "CUBRID_USER": "readonly_user",
-        "CUBRID_PASSWORD": "secret",
+        "CUBRID_PASSWORD": "${CUBRID_PASSWORD}",
         "CUBRID_DATABASE": "mydb"
       }
     }
@@ -225,9 +240,25 @@ Claude Desktop 설정 파일에 추가합니다(Settings → Developer → Edit 
 }
 ```
 
+두 경우 모두 각자 Claude Code를 시작하는 환경에 `CUBRID_PASSWORD`를 설정합니다. 값이 없으면
+서버가 `${CUBRID_PASSWORD}`라는 글자를 그대로 받아 로그인에 실패합니다. Bash나 Zsh에서는 다음
+명령으로 비밀번호를 입력받습니다. 화면에 표시되지 않고 셸 기록에도 남지 않습니다. 그다음 같은
+터미널에서 `claude`를 시작하세요.
+
+```bash
+IFS= read -rs CUBRID_PASSWORD && export CUBRID_PASSWORD
+```
+
+PowerShell에서는 다음 명령을 사용합니다.
+
+```powershell
+$env:CUBRID_PASSWORD = [System.Net.NetworkCredential]::new('', (Read-Host 'CUBRID password' -AsSecureString)).Password
+```
+
 ### Cursor
 
-`.cursor/mcp.json`에 추가:
+홈 디렉터리의 `~/.cursor/mcp.json`에 추가합니다. 프로젝트의 `.cursor/mcp.json`은 커밋되기 쉬우므로
+비밀번호를 넣지 마세요.
 
 ```json
 {
@@ -279,7 +310,7 @@ Claude Desktop 설정 파일에 추가합니다(Settings → Developer → Edit 
 | `connection` | 문장을 실행한 연결 이름. 이름 없는 기본 연결은 `default` |
 | `status` | `ok` 또는 `error` |
 | `category` | 선행 SQL 키워드만 (예: `SELECT`, `WITH`), 주석과 문자열 리터럴을 제거한 뒤 읽음 — 전체 문장은 절대 기록 안 함 |
-| `identifiers` | `FROM`/`JOIN` 뒤에서 식별자 정규식으로 추출한 테이블 이름. 식별자가 아닌 것(값, 리터럴, 표현식)은 버려짐 |
+| `identifiers` | `FROM`/`JOIN` 뒤, `INSERT`/`REPLACE`/`MERGE`의 `INTO` 뒤, 문장 맨 앞이나 `WITH` 절 다음에 오는 `UPDATE` 뒤에서 식별자 정규식으로 추출한 테이블 이름. 식별자가 아닌 것(값, 리터럴, 표현식)은 버려짐. `INTO`와 `UPDATE` 뒤에서는 따옴표 없는 이름만 기록됨(큰따옴표로 감싼 이름은 서버가 `ansi_quotes=no`로 실행되면 문자열 리터럴이기 때문) |
 | `sql_length` | 제출된 SQL의 글자 수 |
 | `row_count`, `truncated` | 결과 크기 및 잘림 여부 (성공 시만) |
 | `duration_ms` | 호출 소요 시간 (정수 밀리초) |
