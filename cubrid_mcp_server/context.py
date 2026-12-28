@@ -50,7 +50,7 @@ class AppContext:
                 if name == self.registry.default_name and self.audit is not None:
                     audits[name] = self.audit
                 else:
-                    audits[name] = AuditLogger(cfg.audit_log)
+                    audits[name] = AuditLogger(cfg.audit_log, connection=name)
             object.__setattr__(self, "audits", audits)
         else:
             audits = dict(self.audits)
@@ -62,7 +62,10 @@ class AppContext:
         """Build a context and its databases from environment configuration."""
         registry = ConnectionRegistry.from_env()
         databases = {name: Database(config) for name, config in registry.configs.items()}
-        audits = {name: AuditLogger(config.audit_log) for name, config in registry.configs.items()}
+        audits = {
+            name: AuditLogger(config.audit_log, connection=name)
+            for name, config in registry.configs.items()
+        }
         return cls(
             registry=registry,
             databases=databases,

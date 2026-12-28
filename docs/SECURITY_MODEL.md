@@ -73,6 +73,7 @@ Set `CUBRID_MCP_AUDIT_LOG=1` to emit one structured JSON record per executed sta
 | Field | Description |
 |-------|-------------|
 | `tool` | The MCP tool that ran the statement |
+| `connection` | The connection the statement ran on, `default` for the unnamed one |
 | `status` | `ok` or `error` |
 | `category` | The leading SQL keyword only (e.g. `SELECT`, `WITH`), read after comments and string literals are stripped — never the full statement |
 | `identifiers` | Table names extracted after `FROM`/`JOIN` via a strict identifier regex; anything that is not a bare identifier is dropped |

@@ -293,6 +293,34 @@ def test_execute_query_audits_without_stdout(
     assert _SECRET not in buf.getvalue()
 
 
+def test_records_name_the_connection_that_ran_the_statement(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    class _FailingDatabase(FakeDatabase):
+        def fetch_many(self, *args: Any, **kwargs: Any) -> Any:
+            raise RuntimeError("boom")
+
+    config = replace(_BASE_CONFIG, audit_log=True)
+    context = AppContext(
+        registry=ConnectionRegistry(configs={"default": config, "reporting": config}),
+        databases={  # type: ignore[arg-type]
+            "default": FakeDatabase(rows=[(1,)]),
+            "reporting": _FailingDatabase(),
+        },
+    )
+    monkeypatch.setattr(server, "_context", context)
+
+    server.execute_query("SELECT 1")
+    with pytest.raises(RuntimeError, match="boom"):
+        server.execute_query("SELECT 1", connection=" Reporting ")
+
+    records = [json.loads(line) for line in capsys.readouterr().err.splitlines() if line[0] == "{"]
+    assert [(r["connection"], r["status"]) for r in records] == [
+        ("default", "ok"),
+        ("reporting", "error"),
+    ]
+
+
 def test_execute_query_no_audit_when_disabled(monkeypatch: pytest.MonkeyPatch) -> None:
     buf = io.StringIO()
     fake = FakeDatabase(rows=[(1,)])

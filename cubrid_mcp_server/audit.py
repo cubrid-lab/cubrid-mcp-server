@@ -2,7 +2,7 @@
 
 When ``CUBRID_MCP_AUDIT_LOG`` is enabled (off by default) the server emits one
 structured JSON record per audited statement so operators can review what the
-LLM ran — statement *category*, timing, row counts, and conservatively
+LLM ran — connection name, statement *category*, timing, row counts, and conservatively
 extracted table identifiers. It is a security/observability aid, not a full
 query log.
 
@@ -31,6 +31,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Iterator, TextIO
 
+from cubrid_mcp_server.config import DEFAULT_CONNECTION
 from cubrid_mcp_server.database import sanitize_error
 from cubrid_mcp_server.safety import lex_sql
 
@@ -137,11 +138,19 @@ class AuditLogger:
     """Emit opt-in, redaction-safe audit records to stderr.
 
     When ``enabled`` is ``False`` every method is a cheap no-op, so the tools
-    can call it unconditionally.
+    can call it unconditionally. Every record carries ``connection``, the name
+    of the connection this logger belongs to.
     """
 
-    def __init__(self, enabled: bool, *, stream: TextIO | None = None) -> None:
+    def __init__(
+        self,
+        enabled: bool,
+        *,
+        connection: str = DEFAULT_CONNECTION,
+        stream: TextIO | None = None,
+    ) -> None:
         self.enabled = enabled
+        self.connection = connection
         self._logger = logging.getLogger(_AUDIT_LOGGER_NAME)
         if not enabled:
             return
@@ -181,6 +190,7 @@ class AuditLogger:
             return
         payload: dict[str, Any] = {
             "event": "statement",
+            "connection": self.connection,
             "tool": tool,
             "status": status,
             "category": _category(sql) if analyze_sql else None,
