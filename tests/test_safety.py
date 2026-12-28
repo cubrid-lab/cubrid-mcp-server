@@ -22,8 +22,11 @@ from cubrid_mcp_server.safety import (
         "DESC users",
         "DESCRIBE users",
         "WITH recent AS (SELECT * FROM users) SELECT * FROM recent",
+        "with recent as (select * from users) select * from recent",
+        "SeLeCt 1",
         "  SELECT 1  ",
         "SELECT 1;",
+        "  SELECT 1  ;  ",
     ],
 )
 def test_ensure_read_only_allows_read_statements(sql: str) -> None:
@@ -49,6 +52,10 @@ def test_ensure_read_only_rejects_explain(sql: str) -> None:
         "CREATE TABLE t (id INT)",
         "ALTER TABLE users ADD COLUMN x INT",
         "GRANT SELECT ON users TO mcp",
+        "REPLACE INTO users VALUES (1)",
+        "RENAME TABLE users TO ex_users",
+        "MERGE INTO target USING src ON (1=1) WHEN MATCHED THEN UPDATE SET x=1",
+        "CALL my_proc()",
     ],
 )
 def test_ensure_read_only_rejects_write_statements(sql: str) -> None:
@@ -56,14 +63,19 @@ def test_ensure_read_only_rejects_write_statements(sql: str) -> None:
         ensure_read_only(sql)
 
 
-def test_ensure_read_only_rejects_multi_statement() -> None:
+@pytest.mark.parametrize(
+    "sql",
+    [
+        "SELECT 1; SELECT 2",
+        "SELECT 1; DROP TABLE users",
+        "SELECT 1;\n DELETE FROM users",
+        "SELECT 1 ;DROP TABLE users",
+        "SELECT 1 /* comment */ ; DROP TABLE users",
+    ],
+)
+def test_ensure_read_only_rejects_multi_statement(sql: str) -> None:
     with pytest.raises(UnsafeSQLError, match="multi-statement"):
-        ensure_read_only("SELECT 1; SELECT 2")
-
-
-def test_ensure_read_only_rejects_select_then_drop() -> None:
-    with pytest.raises(UnsafeSQLError, match="multi-statement"):
-        ensure_read_only("SELECT 1; DROP TABLE users")
+        ensure_read_only(sql)
 
 
 @pytest.mark.parametrize("sql", ["", "   ", ";", "   ;  "])
@@ -88,6 +100,9 @@ def test_ensure_read_only_rejects_empty(sql: str) -> None:
         # Keywords inside block/line comments are stripped before scanning.
         "SELECT /* DROP TABLE x */ 1",
         "SELECT * FROM t -- DELETE FROM t\n",
+        # The same with the comment as the last thing in the input.
+        "SELECT 1 -- DROP TABLE users",
+        "SELECT 1 /* DELETE FROM users */",
         # Keywords inside string literals are tokenized as strings, not keywords.
         "SELECT 'DELETE FROM users' AS note",
         "SELECT 'DROP', 'INSERT' FROM t",
@@ -113,6 +128,9 @@ def test_ensure_read_only_allows_safe_edge_cases(sql: str) -> None:
     [
         # A mutating statement hidden inside a CTE body is still rejected.
         "WITH x AS (DELETE FROM t RETURNING *) SELECT 1",
+        # So is a write that follows a read-only CTE.
+        "WITH x AS (SELECT 1) DELETE FROM users",
+        "WITH x AS (SELECT 1) INSERT INTO t SELECT * FROM x",
         # Row-level locking escapes read-only mode.
         "SELECT * FROM t FOR UPDATE",
         # SELECT ... INTO can write to files/variables and is rejected.
@@ -413,7 +431,15 @@ def test_checkers_reject_unterminated_quotes(sql: str) -> None:
 
 
 @pytest.mark.parametrize(
-    "sql", ["/* unterminated SELECT 1", "// SELECT 1", "-- SELECT 1\r", "// a\r-- b\n/* c */"]
+    "sql",
+    [
+        "/* unterminated SELECT 1",
+        "/* nothing here */",
+        "// SELECT 1",
+        "-- just a comment",
+        "-- SELECT 1\r",
+        "// a\r-- b\n/* c */",
+    ],
 )
 def test_checkers_treat_comment_only_input_as_empty_or_unknown(sql: str) -> None:
     for checker in CHECKERS:

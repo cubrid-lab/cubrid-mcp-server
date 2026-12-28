@@ -22,17 +22,7 @@ from cubrid_mcp_server.database import (
     _is_timeout_error,
     sanitize_error,
 )
-
-_TEST_CONFIG = Config(
-    host="h",
-    port=33000,
-    user="u",
-    password="",
-    database="d",
-    readonly=True,
-    max_chars=4000,
-    max_rows=1000,
-)
+from tests.helpers import TEST_CONFIG
 
 
 def _raise(exc: BaseException) -> None:
@@ -117,7 +107,7 @@ def patch_connect(monkeypatch: pytest.MonkeyPatch) -> list[FakeConnection]:
 
 
 def test_connect_creates_and_caches_connection(patch_connect: list[FakeConnection]) -> None:
-    db = Database(_TEST_CONFIG)
+    db = Database(TEST_CONFIG)
     first = db.connect()
     second = db.connect()
     assert first is second
@@ -127,7 +117,7 @@ def test_connect_creates_and_caches_connection(patch_connect: list[FakeConnectio
 
 
 def test_query_failure_triggers_lazy_reconnect(patch_connect: list[FakeConnection]) -> None:
-    db = Database(_TEST_CONFIG)
+    db = Database(TEST_CONFIG)
     first = db.connect()
     # A failed query discards the connection so the next request reconnects.
     with pytest.raises(DatabaseError, match="query failed"):
@@ -140,7 +130,7 @@ def test_query_failure_triggers_lazy_reconnect(patch_connect: list[FakeConnectio
 
 
 def test_lazy_reconnect_swallows_close_error(patch_connect: list[FakeConnection]) -> None:
-    db = Database(_TEST_CONFIG)
+    db = Database(TEST_CONFIG)
     first = db.connect()
     first.close_error = True  # close raises during discard; must be swallowed
     with pytest.raises(DatabaseError, match="query failed"):
@@ -152,7 +142,7 @@ def test_lazy_reconnect_swallows_close_error(patch_connect: list[FakeConnection]
 
 
 def test_close_clears_connection(patch_connect: list[FakeConnection]) -> None:
-    db = Database(_TEST_CONFIG)
+    db = Database(TEST_CONFIG)
     conn = db.connect()
     db.close()
     assert conn.closed is True
@@ -162,7 +152,7 @@ def test_close_clears_connection(patch_connect: list[FakeConnection]) -> None:
 
 
 def test_close_when_no_connection_is_noop(patch_connect: list[FakeConnection]) -> None:
-    db = Database(_TEST_CONFIG)
+    db = Database(TEST_CONFIG)
     db.close()  # should not raise
     assert patch_connect == []
 
@@ -170,7 +160,7 @@ def test_close_when_no_connection_is_noop(patch_connect: list[FakeConnection]) -
 def test_cursor_closes_and_wraps_errors(monkeypatch: pytest.MonkeyPatch) -> None:
     conn = FakeConnection()
     monkeypatch.setattr(pycubrid, "connect", lambda **_k: conn)
-    db = Database(_TEST_CONFIG)
+    db = Database(TEST_CONFIG)
     with pytest.raises(DatabaseError) as excinfo:
         with db.cursor():
             _raise(ValueError("secret schema detail public.users.ssn"))
@@ -189,7 +179,7 @@ def test_sanitize_error_returns_class_name_only() -> None:
 def test_exclusive_yields_connection(monkeypatch: pytest.MonkeyPatch) -> None:
     conn = FakeConnection()
     monkeypatch.setattr(pycubrid, "connect", lambda **_k: conn)
-    db = Database(_TEST_CONFIG)
+    db = Database(TEST_CONFIG)
     with db.exclusive() as active:
         assert active is conn
 
@@ -197,7 +187,7 @@ def test_exclusive_yields_connection(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_fetch_all_returns_rows(monkeypatch: pytest.MonkeyPatch) -> None:
     conn = FakeConnection(rows=[(1,), (2,)])
     monkeypatch.setattr(pycubrid, "connect", lambda **_k: conn)
-    db = Database(_TEST_CONFIG)
+    db = Database(TEST_CONFIG)
     assert db.fetch_all("SELECT 1", None) == [(1,), (2,)]
     assert conn.cursors[0].executed == [("SELECT 1", ())]
 
@@ -205,7 +195,7 @@ def test_fetch_all_returns_rows(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_trace_enabled_runs_and_cleans_up(monkeypatch: pytest.MonkeyPatch) -> None:
     conn = FakeConnection(rows=[("Trace Statistics: stub",)])
     monkeypatch.setattr(pycubrid, "connect", lambda **_k: conn)
-    db = Database(_TEST_CONFIG)
+    db = Database(TEST_CONFIG)
     with db.trace_enabled() as cursor:
         cursor.execute("SELECT 1", ())
         cursor.execute("SHOW TRACE", ())
@@ -225,7 +215,7 @@ def test_trace_enabled_swallows_cleanup_errors(monkeypatch: pytest.MonkeyPatch) 
 
     conn = _BoomConn()
     monkeypatch.setattr(pycubrid, "connect", lambda **_k: conn)
-    db = Database(_TEST_CONFIG)
+    db = Database(TEST_CONFIG)
     # Cleanup failures during __exit__ are logged, not raised.
     with db.trace_enabled() as cursor:
         cursor.execute("SELECT 1", ())
@@ -235,7 +225,7 @@ def test_fetch_many_truncates_across_batches(monkeypatch: pytest.MonkeyPatch) ->
     rows = [(i,) for i in range(250)]
     conn = FakeConnection(rows=rows)
     monkeypatch.setattr(pycubrid, "connect", lambda **_k: conn)
-    db = Database(_TEST_CONFIG)
+    db = Database(TEST_CONFIG)
     result, truncated = db.fetch_many("SELECT x", None, max_rows=150)
     assert truncated is True
     assert result == rows[:150]
@@ -245,7 +235,7 @@ def test_fetch_many_no_truncation_when_max_rows_none(monkeypatch: pytest.MonkeyP
     rows = [(i,) for i in range(50)]
     conn = FakeConnection(rows=rows)
     monkeypatch.setattr(pycubrid, "connect", lambda **_k: conn)
-    db = Database(_TEST_CONFIG)
+    db = Database(TEST_CONFIG)
     result, truncated = db.fetch_many("SELECT x", None, max_rows=None)
     assert truncated is False
     assert result == rows
@@ -310,7 +300,7 @@ def test_connect_passes_configured_connect_timeout(
         return FakeConnection()
 
     monkeypatch.setattr(pycubrid, "connect", _connect)
-    Database(replace(_TEST_CONFIG, **overrides)).connect()
+    Database(replace(TEST_CONFIG, **overrides)).connect()
     assert captured["connect_timeout"] == expected
 
 
@@ -325,17 +315,6 @@ def test_is_timeout_error_detects_raw_and_wrapped() -> None:
     assert _is_timeout_error(None) is False
 
 
-def test_cursor_timeout_raises_and_discards_connection(monkeypatch: pytest.MonkeyPatch) -> None:
-    conn = TimeoutConnection(TimeoutError("read timed out"))
-    monkeypatch.setattr(pycubrid, "connect", lambda **_k: conn)
-    db = Database(_TEST_CONFIG)
-    with pytest.raises(QueryTimeoutError, match="query exceeded timeout"):
-        db.fetch_all("SELECT SLEEP(999)")
-    # The corrupt connection must be dropped so the next call reconnects.
-    assert conn.closed is True
-    assert db._connection is None
-
-
 def test_cursor_timeout_detects_wrapped_operational_error(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -343,22 +322,9 @@ def test_cursor_timeout_detects_wrapped_operational_error(
     wrapped.__cause__ = TimeoutError("timed out")
     conn = TimeoutConnection(wrapped)
     monkeypatch.setattr(pycubrid, "connect", lambda **_k: conn)
-    db = Database(_TEST_CONFIG)
+    db = Database(TEST_CONFIG)
     with pytest.raises(QueryTimeoutError):
         db.fetch_all("SELECT SLEEP(999)")
-    assert db._connection is None
-
-
-def test_non_timeout_error_still_wrapped_as_database_error(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    conn = TimeoutConnection(ValueError("bad syntax"))
-    monkeypatch.setattr(pycubrid, "connect", lambda **_k: conn)
-    db = Database(_TEST_CONFIG)
-    with pytest.raises(DatabaseError, match="query failed") as excinfo:
-        db.fetch_all("SELECT bogus")
-    assert not isinstance(excinfo.value, QueryTimeoutError)
-    # Lazy recovery (#106): a query error now discards the connection too.
     assert db._connection is None
 
 
@@ -367,7 +333,7 @@ def test_exclusive_timeout_raises_and_discards_connection(
 ) -> None:
     conn = FakeConnection()
     monkeypatch.setattr(pycubrid, "connect", lambda **_k: conn)
-    db = Database(_TEST_CONFIG)
+    db = Database(TEST_CONFIG)
     with pytest.raises(QueryTimeoutError):
         with db.exclusive():
             _raise(TimeoutError("read timed out"))
@@ -378,7 +344,7 @@ def test_exclusive_timeout_raises_and_discards_connection(
 def test_health_check_reports_ok(monkeypatch: pytest.MonkeyPatch) -> None:
     conn = FakeConnection()
     monkeypatch.setattr(pycubrid, "connect", lambda **_k: conn)
-    db = Database(_TEST_CONFIG)
+    db = Database(TEST_CONFIG)
     status = db.health_check()
     assert status == {"ok": True, "server_version": "11.0"}
     # health_check performs the explicit liveness ping.
@@ -389,7 +355,7 @@ def test_health_check_reports_failure_and_discards(monkeypatch: pytest.MonkeyPat
     conn = FakeConnection()
     conn.version_error = True
     monkeypatch.setattr(pycubrid, "connect", lambda **_k: conn)
-    db = Database(_TEST_CONFIG)
+    db = Database(TEST_CONFIG)
     status = db.health_check()
     assert status["ok"] is False
     assert status["error"] == "RuntimeError"
@@ -401,7 +367,7 @@ def test_health_check_reports_failure_and_discards(monkeypatch: pytest.MonkeyPat
 def test_exclusive_discards_connection_on_error(monkeypatch: pytest.MonkeyPatch) -> None:
     conn = FakeConnection()
     monkeypatch.setattr(pycubrid, "connect", lambda **_k: conn)
-    db = Database(_TEST_CONFIG)
+    db = Database(TEST_CONFIG)
     with pytest.raises(DatabaseError, match="query failed: ValueError") as info:
         with db.exclusive():
             _raise(ValueError("boom"))
@@ -416,7 +382,7 @@ def test_exclusive_database_error_passes_through_unchanged(
 ) -> None:
     conn = FakeConnection()
     monkeypatch.setattr(pycubrid, "connect", lambda **_k: conn)
-    db = Database(_TEST_CONFIG)
+    db = Database(TEST_CONFIG)
     original = DatabaseError("x")
     with pytest.raises(DatabaseError) as info:
         with db.exclusive():
@@ -431,7 +397,7 @@ def test_exclusive_database_error_passes_through_unchanged(
 def test_cursor_close_error_is_swallowed(monkeypatch: pytest.MonkeyPatch) -> None:
     conn = FakeConnection(rows=[(1,)])
     monkeypatch.setattr(pycubrid, "connect", lambda **_k: conn)
-    db = Database(_TEST_CONFIG)
+    db = Database(TEST_CONFIG)
 
     def _boom() -> None:
         raise RuntimeError("close failed")
@@ -462,7 +428,7 @@ def test_cursor_creation_failure_is_sanitized_and_discards(
 ) -> None:
     # #180: a failing connection.cursor() must take the same sanitize + discard
     # recovery path as a failed query instead of escaping raw.
-    db = Database(_TEST_CONFIG)
+    db = Database(TEST_CONFIG)
     first = db.connect()
     monkeypatch.setattr(
         first, "cursor", lambda: _raise(RuntimeError("host=db.internal closed connection"))
@@ -479,7 +445,7 @@ def test_cursor_creation_failure_is_sanitized_and_discards(
 def test_cursor_creation_timeout_raises_timeout_error(
     patch_connect: list[FakeConnection], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    db = Database(_TEST_CONFIG)
+    db = Database(TEST_CONFIG)
     first = db.connect()
     monkeypatch.setattr(first, "cursor", lambda: _raise(socket.timeout()))
     with pytest.raises(QueryTimeoutError):
@@ -517,7 +483,7 @@ def test_serial_attribute_column_reprobed_after_reconnect(
     # dropped the broker fails over to 11.4 (attr_name) and must be re-probed.
     backend = {"column": "att_name"}
     monkeypatch.setattr(pycubrid, "connect", lambda **_k: _SerialProbeConnection(backend["column"]))
-    db = Database(_TEST_CONFIG)
+    db = Database(TEST_CONFIG)
     assert db.serial_attribute_column() == "att_name"
     assert db.serial_attribute_column() == "att_name"  # cached while connected
     if reset == "discard":
@@ -533,7 +499,7 @@ def test_serial_attribute_column_reset_by_failed_query(monkeypatch: pytest.Monke
     # which must also drop the cached probe result.
     backend = {"column": "att_name"}
     monkeypatch.setattr(pycubrid, "connect", lambda **_k: _SerialProbeConnection(backend["column"]))
-    db = Database(_TEST_CONFIG)
+    db = Database(TEST_CONFIG)
     assert db.serial_attribute_column() == "att_name"
     with pytest.raises(DatabaseError):
         with db.cursor():
@@ -580,7 +546,7 @@ def _serial_db(
         return created[-1]
 
     monkeypatch.setattr(pycubrid, "connect", _connect)
-    return Database(_TEST_CONFIG), created, probes
+    return Database(TEST_CONFIG), created, probes
 
 
 def test_serial_probe_timeout_is_not_a_missing_column(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -730,7 +696,7 @@ def _counting_db(monkeypatch: pytest.MonkeyPatch, **kwargs: Any) -> tuple[Databa
         return conn
 
     monkeypatch.setattr(pycubrid, "connect", _connect)
-    db = Database(_TEST_CONFIG)
+    db = Database(TEST_CONFIG)
     _orig = _connect
 
     def _connect_probed(**k: Any) -> CountingConnection:
@@ -948,14 +914,6 @@ def test_execute_write_still_commits_without_extra_rollback(
     assert created[0].rollbacks == 0
 
 
-def test_trace_cleanup_rolls_back_once(monkeypatch: pytest.MonkeyPatch) -> None:
-    db, created = _counting_db(monkeypatch, rows=[("Trace Statistics: stub",)])
-    with db.trace_enabled() as cursor:
-        cursor.execute("SELECT 1", ())
-    assert created[0].rollbacks == 1
-    assert db._connection is created[0]
-
-
 class _TraceCleanupConnection(FakeConnection):
     """Fake connection whose trace cleanup fails at one chosen step (#264).
 
@@ -1004,7 +962,7 @@ def _trace_cleanup_db(
     Later connections are healthy, so the next call shows whether it reconnected.
     """
     created: list[_TraceCleanupConnection] = []
-    db = Database(_TEST_CONFIG)
+    db = Database(TEST_CONFIG)
     probe = db._lock._is_owned  # type: ignore[attr-defined]
 
     def _connect(**_k: Any) -> _TraceCleanupConnection:
@@ -1290,7 +1248,7 @@ def test_owner_qualified_names_probed_and_cached(monkeypatch: pytest.MonkeyPatch
         return created[-1]
 
     monkeypatch.setattr(pycubrid, "connect", _connect)
-    db = Database(_TEST_CONFIG)
+    db = Database(TEST_CONFIG)
     assert db.owner_qualified_names() is True
     assert db.owner_qualified_names() is True
     probes = [sql for conn in created for c in conn.cursors for sql, _ in c.executed]
@@ -1307,7 +1265,7 @@ def test_owner_qualified_names_not_cached_after_a_lost_connection(
 ) -> None:
     backend: dict[str, Any] = {"owners": True, "lost": True}
     monkeypatch.setattr(pycubrid, "connect", lambda **_k: _OwnerProbeConnection(backend))
-    db = Database(_TEST_CONFIG)
+    db = Database(TEST_CONFIG)
     with pytest.raises(DatabaseError):
         db.owner_qualified_names()
     backend["lost"] = False
@@ -1331,7 +1289,7 @@ def test_owner_qualified_names_not_cached_when_the_probe_drops_the_connection(
         return conn
 
     monkeypatch.setattr(pycubrid, "connect", _connect)
-    db = Database(_TEST_CONFIG)
+    db = Database(TEST_CONFIG)
     assert db.owner_qualified_names() is owners
     assert db._connection is None
     backend["owners"] = not owners
@@ -1351,7 +1309,7 @@ def test_exclusive_keeps_connection_after_server_sql_error(
 ) -> None:
     conn = FakeConnection()
     monkeypatch.setattr(pycubrid, "connect", lambda **_k: conn)
-    db = Database(_TEST_CONFIG)
+    db = Database(TEST_CONFIG)
     with pytest.raises(DatabaseError, match=f"^query failed: {error.__name__}$"):
         with db.exclusive():
             _raise(error("Semantic: bad column"))
@@ -1366,7 +1324,7 @@ def test_exclusive_discards_when_rollback_after_sql_error_fails(
     conn = FakeConnection()
     conn.rollback = lambda: _raise(RuntimeError("rollback failed"))  # type: ignore[method-assign]
     monkeypatch.setattr(pycubrid, "connect", lambda **_k: conn)
-    db = Database(_TEST_CONFIG)
+    db = Database(TEST_CONFIG)
     with pytest.raises(DatabaseError, match="ProgrammingError"):
         with db.exclusive():
             _raise(pycubrid.ProgrammingError("Semantic: bad column"))

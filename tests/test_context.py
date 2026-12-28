@@ -9,18 +9,8 @@ import pytest
 from cubrid_mcp_server import context as context_module
 from cubrid_mcp_server.config import Config, ConfigError, ConnectionRegistry
 from cubrid_mcp_server.context import AppContext
-from tests.helpers import single_context
+from tests.helpers import TEST_CONFIG, single_context
 
-_TEST_CONFIG = Config(
-    host="h",
-    port=33000,
-    user="u",
-    password="",
-    database="d",
-    readonly=True,
-    max_chars=4000,
-    max_rows=1000,
-)
 
 _REPORTING_CONFIG = Config(
     host="reporting-db",
@@ -41,20 +31,20 @@ def test_from_env_builds_a_database_per_connection(monkeypatch: pytest.MonkeyPat
         def __init__(self, config: Config) -> None:
             built.append(config)
 
-    registry = ConnectionRegistry(configs={"default": _TEST_CONFIG, "reporting": _REPORTING_CONFIG})
+    registry = ConnectionRegistry(configs={"default": TEST_CONFIG, "reporting": _REPORTING_CONFIG})
     monkeypatch.setattr(ConnectionRegistry, "from_env", classmethod(lambda cls, env=None: registry))
     monkeypatch.setattr(context_module, "Database", _FakeDatabase)
 
     ctx = AppContext.from_env()
-    assert ctx.config_for() is _TEST_CONFIG
+    assert ctx.config_for() is TEST_CONFIG
     assert ctx.config_for("reporting") is _REPORTING_CONFIG
-    assert built == [_TEST_CONFIG, _REPORTING_CONFIG]
+    assert built == [TEST_CONFIG, _REPORTING_CONFIG]
 
 
 def test_single_builds_a_default_only_context() -> None:
     sentinel: Any = object()
-    ctx = single_context(config=_TEST_CONFIG, database=sentinel)
-    assert ctx.config_for() is _TEST_CONFIG
+    ctx = single_context(config=TEST_CONFIG, database=sentinel)
+    assert ctx.config_for() is TEST_CONFIG
     assert ctx.database_for() is sentinel
     assert sorted(ctx.registry.configs) == ["default"]
 
@@ -62,7 +52,7 @@ def test_single_builds_a_default_only_context() -> None:
 def test_database_for_selects_named_connection() -> None:
     default_db: Any = object()
     reporting_db: Any = object()
-    registry = ConnectionRegistry(configs={"default": _TEST_CONFIG, "reporting": _REPORTING_CONFIG})
+    registry = ConnectionRegistry(configs={"default": TEST_CONFIG, "reporting": _REPORTING_CONFIG})
     ctx = AppContext(
         registry=registry,
         databases={"default": default_db, "reporting": reporting_db},
@@ -75,7 +65,7 @@ def test_database_for_selects_named_connection() -> None:
 
 
 def test_database_for_unknown_connection_raises() -> None:
-    ctx = single_context(config=_TEST_CONFIG, database=object())  # type: ignore[arg-type]
+    ctx = single_context(config=TEST_CONFIG, database=object())  # type: ignore[arg-type]
     with pytest.raises(ConfigError) as excinfo:
         ctx.database_for("nope")
     assert "unknown connection" in str(excinfo.value)
@@ -92,7 +82,7 @@ def test_close_closes_every_database() -> None:
         def close(self) -> None:
             closed.append(self.label)
 
-    registry = ConnectionRegistry(configs={"default": _TEST_CONFIG, "reporting": _REPORTING_CONFIG})
+    registry = ConnectionRegistry(configs={"default": TEST_CONFIG, "reporting": _REPORTING_CONFIG})
     ctx = AppContext(
         registry=registry,
         databases={"default": _FakeDatabase("default"), "reporting": _FakeDatabase("reporting")},  # type: ignore[dict-item]
@@ -113,7 +103,7 @@ def test_close_closes_all_even_when_one_fails() -> None:
         def close(self) -> None:
             closed.append("ok")
 
-    registry = ConnectionRegistry(configs={"default": _TEST_CONFIG, "reporting": _REPORTING_CONFIG})
+    registry = ConnectionRegistry(configs={"default": TEST_CONFIG, "reporting": _REPORTING_CONFIG})
     ctx = AppContext(
         registry=registry,
         databases={"default": _FailingDatabase(), "reporting": _OkDatabase()},  # type: ignore[dict-item]
@@ -127,7 +117,7 @@ def test_close_closes_all_even_when_one_fails() -> None:
 def test_audit_for_is_per_connection() -> None:
     from dataclasses import replace
 
-    default_cfg = replace(_TEST_CONFIG, audit_log=False)
+    default_cfg = replace(TEST_CONFIG, audit_log=False)
     reporting_cfg = replace(_REPORTING_CONFIG, audit_log=True)
     registry = ConnectionRegistry(configs={"default": default_cfg, "reporting": reporting_cfg})
     ctx = AppContext(
@@ -144,7 +134,7 @@ def test_audit_for_is_per_connection() -> None:
 
 
 def test_audit_for_unknown_connection_raises() -> None:
-    ctx = single_context(config=_TEST_CONFIG, database=object())  # type: ignore[arg-type]
+    ctx = single_context(config=TEST_CONFIG, database=object())  # type: ignore[arg-type]
     with pytest.raises(ConfigError) as excinfo:
         ctx.audit_for("nope")
     assert "unknown connection" in str(excinfo.value)
@@ -154,13 +144,13 @@ def test_injected_audit_is_reused_for_default_slot() -> None:
     from cubrid_mcp_server.audit import AuditLogger
 
     injected = AuditLogger(False)
-    ctx = single_context(config=_TEST_CONFIG, database=object(), audit=injected)  # type: ignore[arg-type]
+    ctx = single_context(config=TEST_CONFIG, database=object(), audit=injected)  # type: ignore[arg-type]
     assert ctx.audit is injected
     assert ctx.audit_for() is injected
 
 
 def test_audit_for_raises_runtime_error_when_audits_is_unset() -> None:
-    ctx = single_context(config=_TEST_CONFIG, database=object())  # type: ignore[arg-type]
+    ctx = single_context(config=TEST_CONFIG, database=object())  # type: ignore[arg-type]
     object.__setattr__(ctx, "audits", None)
     with pytest.raises(RuntimeError, match=r"AppContext\.audits is not initialized"):
         ctx.audit_for()
@@ -179,7 +169,7 @@ def test_close_logs_suppressed_failures_without_secrets(
         def close(self) -> None:
             raise self.error(self.message)
 
-    registry = ConnectionRegistry(configs={"default": _TEST_CONFIG, "reporting": _REPORTING_CONFIG})
+    registry = ConnectionRegistry(configs={"default": TEST_CONFIG, "reporting": _REPORTING_CONFIG})
     first = _FailingDatabase(f"first cubrid://u:{secret}@h/d", RuntimeError)
     ctx = AppContext(
         registry=registry,
