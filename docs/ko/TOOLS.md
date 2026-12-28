@@ -429,7 +429,7 @@ Error calling tool 'execute_write': DROP is not permitted in write mode; allowed
 | `inspect_schema` | (없음) | 읽기 전용 도구들로 전체 스키마 개요 작성 |
 | `find_index_candidates` | `table` | 테이블의 인덱스 커버리지 검토 |
 | `optimize_query` | `sql` | 실행 계획을 분석하고 CUBRID에 맞는 최적화 제안 |
-| `migrate_from_mysql` | `sql` | MySQL 쿼리 구문을 유효한 CUBRID SQL로 변환 |
+| `migrate_from_mysql` | `sql` | **지원 중단 예정**, 이후 릴리스에서 제거됩니다. 대신 `write_cubrid_sql`에 원하는 동작을 설명하세요. MySQL 쿼리 구문을 유효한 CUBRID SQL로 변환 |
 | `explore_unknown_db` | (없음) | 낯선 데이터베이스를 체계적으로 탐색 |
 | `safe_data_analysis` | `question` | 읽기 전용 쿼리로 데이터 질문에 답변 |
 | `write_cubrid_sql` | `natural_language` | 자연어로 유효한 CUBRID SQL 생성 |

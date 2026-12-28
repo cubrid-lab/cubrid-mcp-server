@@ -1272,8 +1272,11 @@ def optimize_query(sql: str) -> str:
 
 @mcp.prompt
 def migrate_from_mysql(sql: str) -> str:
-    """Convert a MySQL query to valid CUBRID SQL."""
+    """Deprecated, will be removed in a later release: use `write_cubrid_sql`. Converts a MySQL query to CUBRID SQL."""
     return (
+        "First tell the user: the `migrate_from_mysql` prompt is deprecated and will be "
+        "removed in a later release. Use `write_cubrid_sql` and describe what the "
+        "statement should do.\n\n"
         "You are migrating SQL from MySQL to CUBRID. Convert this query:\n\n"
         f"{_as_untrusted('MySQL query', sql)}\n\n"
         "Key CUBRID differences to fix:\n"
