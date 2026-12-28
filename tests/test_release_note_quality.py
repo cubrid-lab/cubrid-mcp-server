@@ -133,12 +133,13 @@ def test_rejects_bold_credit_label_without_colon() -> None:
 
 
 def test_footer_counts_toward_the_body_limit() -> None:
-    entries = "\n".join(f"- Change {i}: " + "x" * 200 + " " + EVIDENCE for i in range(25))
+    evidence = [EVIDENCE.replace("10", str(number)) for number in range(10, 100)]
+    entries = "\n".join(f"- Change {i}: " + "x" * 200 + " " + evidence[i] for i in range(25))
     body = "Short summary.\n\n### Fixed\n\n" + entries
     pad = MODULE.MAX_BODY_CHARS - MODULE.visible_length(body)
     body = body.replace("Short summary.", "Short summary." + "x" * (pad % 200))
     body += "".join(
-        f"\n- {chr(97 + i)}{'y' * (199 - 3 - len('#10 by @maintainer.'))} {EVIDENCE}"
+        f"\n- {chr(97 + i)}{'y' * (199 - 3 - len('#10 by @maintainer.'))} {evidence[25 + i]}"
         for i in range(pad // 200)
     )
     assert MODULE.visible_length(body) == MODULE.MAX_BODY_CHARS
@@ -176,3 +177,51 @@ def test_published_footer_matches_the_extracted_notes() -> None:
     assert MODULE.published_footer(changelog, "0.8.2") == FOOTER
     linked = changelog.replace("\n## [0.8.1]", f"\n{FOOTER}\n\n## [0.8.1]")
     assert MODULE.published_footer(linked, "0.8.2") == ""
+
+
+# v0.8.0 announced the CLI flags twice under Added: once curated, once generated.
+CLI_CURATED = f"- **CLI** — `--help` and `--version` print without a database {EVIDENCE}"
+CLI_GENERATED = (
+    "* **cli:** support --help and --version "
+    "([#10](https://github.com/cubrid-lab/cubrid-mcp-server/issues/10))"
+)
+CLI_REWRITTEN = f"- Support the `--help` and `--version` options {EVIDENCE}"
+TWICE = "two entries in Added describe #10; merge them into one"
+
+
+def _added(*entries: str) -> str:
+    return "Short summary.\n\n### Added\n\n" + "\n".join(entries) + "\n"
+
+
+def test_rejects_a_generated_entry_left_beside_the_curated_one() -> None:
+    assert MODULE.violations(_added(CLI_CURATED)) == []
+    errors = MODULE.violations(_added(CLI_CURATED, CLI_GENERATED))
+    assert any("uncurated generated bullet" in e for e in errors)
+
+
+def test_rejects_one_change_described_twice_in_different_words() -> None:
+    assert MODULE.violations(_added(CLI_CURATED, CLI_REWRITTEN)) == [TWICE]
+
+
+def test_rejects_a_repeated_pr_in_an_entry_that_credits_several() -> None:
+    link = "[#{0}](https://github.com/cubrid-lab/cubrid-mcp-server/pull/{0})"
+    several = f"- Print usage ({link.format(9)}, {link.format(10)}) by @someone."
+    assert MODULE.violations(_added(CLI_CURATED, several)) == [TWICE]
+
+
+def test_a_mentioned_pr_is_not_a_second_description() -> None:
+    link = EVIDENCE.split(" by ")[0]
+    follow_up = f"- Follow-up to {link}: say so in the README {EVIDENCE.replace('10', '12')}"
+    assert MODULE.violations(_added(CLI_CURATED, follow_up)) == []
+    twelve = link.replace("10", "12")
+    beside = f"- Fix eviction (follow-up to {link}). ({twelve}) by @someone."
+    assert MODULE.violations(_added(CLI_CURATED, beside)) == []
+
+
+def test_one_pr_may_appear_in_two_sections_and_in_several_upgrade_steps() -> None:
+    steps = f"- Do this {EVIDENCE}\n- Then do that {EVIDENCE}"
+    body = _added(CLI_CURATED).replace(
+        "### Added",
+        f"### Upgrade notes\n\n{steps}\n\n### Security\n\n- Redact it {EVIDENCE}\n\n### Added",
+    )
+    assert MODULE.violations(body) == []
