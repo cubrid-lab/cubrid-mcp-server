@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Documentation
 
+- **Skipped versions explained:** the changelog now says that 0.2.0 was never released and that 0.4.0 is the first version on PyPI. [#697](https://github.com/cubrid-lab/cubrid-mcp-server/pull/697) by @yeongseon.
 - **Tool-choice guide no longer promises that its tools only read** — the "Which tool to use first" paragraph in `docs/TOOLS.md` and `docs/ko/TOOLS.md` said every listed tool only reads from the database. It now says the tools are intended for reads, that a least-privilege, read-only database account is the primary control and that the SQL keyword check is a guardrail, not a security boundary. It also notes that a `SELECT`-only grant does not stop `INCR`, `DECR` or serial advances, which the server rejects, and links to the Security Model as the rest of the reference already does. Documentation only; tools and checks are unchanged. Follow-up to [#649](https://github.com/cubrid-lab/cubrid-mcp-server/pull/649).
 - **Optional locked contributor setup with uv (#672):** a committed `uv.lock`, written with uv 0.12.17 (the version CI pins), lets contributors on Linux and macOS install the same development tool versions. `CONTRIBUTING.md` says how to install from it, check it and refresh it. The pip and Windows setups, CI and the published package are unchanged.
 
@@ -445,7 +446,7 @@ This release strengthens read-only SQL checks, bounds query results, improves co
 
 ## [0.2.0] - 2026-05-15
 
-> Note: there is no `v0.2.0` git tag for this release; the published history is `v0.1.0`, `v0.2.1`, `v0.3.0`, `v0.3.1`, `v0.4.0`. The tag was not created retroactively.
+> **0.2.0 was never released.** The version number was set in the source (#32), but no tag, GitHub Release or PyPI package was made from it. Everything below first shipped in [0.2.1](https://github.com/cubrid-lab/cubrid-mcp-server/releases/tag/v0.2.1). The first version on PyPI is 0.4.0; 0.1.0, 0.2.1, 0.3.0 and 0.3.1 exist only as tags and GitHub Releases.
 
 ### Security
 - `explain_query` now rejects multi-statement input as defense in depth, closing a bypass where input like `SELECT 1; DROP TABLE users` cleared the SELECT/WITH gate. (#29)
@@ -454,7 +455,7 @@ This release strengthens read-only SQL checks, bounds query results, improves co
 - Raised `pycubrid` minimum from `>=1.0` to `>=1.4,<2` to pull in upstream bug fixes from the 1.x line. Setups pinned to older `pycubrid` releases will need to upgrade. (#28)
 - `_render_rows` now always emits at least one row when truncating; previously a single oversized first row produced an empty `rows` list with `truncated: true`. (#30)
 - `cubrid_mcp_server.__version__` is now in sync with `pyproject.toml` (was stuck at `0.0.1`).
-  Note: this sync landed in the 0.2.0 source but the originally published 0.2.0 metadata may still reflect the old value; from `0.2.1` onward the version is derived dynamically to prevent drift. (#58)
+  From `0.2.1` onward the package version is derived from it, so the two cannot drift apart. (#58)
 
 ### Added
 - Edge-case test coverage across `safety`, `_render_rows`, `_coerce`, `explain_query` keyword acceptance, and `_quote_ident` escaping. (#31)
