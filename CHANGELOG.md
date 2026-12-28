@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- **Client setup no longer puts the database password in a file you may commit (#484)** — the README and the Quick Start, in English and Korean, now add the server to Claude Code with `claude mcp add`, which keeps it outside the project. The shared `.mcp.json` example refers to `${CUBRID_PASSWORD}` instead of holding a password, and the Cursor example uses the configuration file in your home directory. Documentation only.
+- **Client setup keeps the database password out of shared files (#484)** — the Claude Code and Cursor examples refer to `${CUBRID_PASSWORD}` or use a file in your home directory. ([#692](https://github.com/cubrid-lab/cubrid-mcp-server/pull/692)) by @yeongseon
 - **Audit logging no longer scans SQL rejected for its length (#603)** — `execute_query`, `execute_write` and `explain_query` audited a request before the `CUBRID_MCP_MAX_SQL_LENGTH` check, and the error record then ran the SQL lexer over the whole oversized text twice (category and table names). A rejection for length now emits the same single `error` record with `error_type: ValueError` and the numeric `sql_length`, but `category` is `null` and `identifiers` is empty, and the text is not scanned. The client message, the per-connection limit, `explain_query` measuring the cleaned statement and every other audit field are unchanged.
 
 ### Documentation

@@ -206,27 +206,22 @@ Claude Desktop 설정 파일에 추가합니다(Settings → Developer → Edit 
 
 ### Claude Code
 
-프로젝트 디렉터리에서 서버를 추가합니다. 기본값인 로컬 범위는 설정을 프로젝트 밖의
-`~/.claude.json`에 저장하므로 비밀번호가 커밋되지 않습니다. 먼저 비밀번호를 입력받습니다.
-화면에 표시되지 않고 셸 기록에도 남지 않습니다.
-
-```bash
-read -rs CUBRID_PASSWORD
-```
-
-그다음 서버를 추가합니다.
+프로젝트 디렉터리에서 서버를 추가합니다. 작은따옴표를 그대로 두세요. 그래야 Claude Code가
+비밀번호 대신 `${CUBRID_PASSWORD}` 참조를 저장하고, 서버를 시작할 때 환경 변수를 읽습니다.
 
 ```bash
 claude mcp add \
   --env CUBRID_HOST=localhost \
   --env CUBRID_USER=readonly_user \
-  --env CUBRID_PASSWORD="$CUBRID_PASSWORD" \
+  --env 'CUBRID_PASSWORD=${CUBRID_PASSWORD}' \
   --env CUBRID_DATABASE=mydb \
   --transport stdio cubrid -- uvx cubrid-mcp-server
 ```
 
-팀과 서버 설정을 공유하려면 프로젝트 루트의 `.mcp.json`을 사용합니다. 이 파일은 버전 관리에
-넣기 위한 파일이므로, 비밀번호를 직접 쓰지 말고 환경 변수를 참조하세요.
+Windows에서는 PowerShell에서 줄 끝의 백슬래시를 빼고 한 줄로 실행합니다. 기본값인 로컬 범위는
+서버 설정을 프로젝트 밖의 `~/.claude.json`에 저장합니다. 팀과 공유하려면 프로젝트 루트의
+`.mcp.json`을 사용합니다. 이 파일은 버전 관리에 넣기 위한 파일이므로, 비밀번호를 직접 쓰지 말고
+환경 변수를 참조하세요.
 
 ```json
 {
@@ -245,7 +240,14 @@ claude mcp add \
 }
 ```
 
-각자 Claude Code를 시작하는 환경에 `CUBRID_PASSWORD`를 설정합니다.
+두 경우 모두 각자 Claude Code를 시작하는 환경에 `CUBRID_PASSWORD`를 설정합니다. 값이 없으면
+서버가 `${CUBRID_PASSWORD}`라는 글자를 그대로 받아 로그인에 실패합니다. Bash나 Zsh에서는 다음
+명령으로 비밀번호를 입력받습니다. 화면에 표시되지 않고 셸 기록에도 남지 않습니다. 그다음 같은
+터미널에서 `claude`를 시작하세요.
+
+```bash
+IFS= read -rs CUBRID_PASSWORD && export CUBRID_PASSWORD
+```
 
 ### Cursor
 

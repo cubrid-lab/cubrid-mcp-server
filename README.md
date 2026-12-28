@@ -232,27 +232,23 @@ Add to Claude Desktop's configuration file (Settings → Developer → Edit Conf
 
 ### Claude Code
 
-Add the server from your project directory. The default local scope stores it in
-`~/.claude.json`, outside the project, so the password cannot be committed. First read the
-password, so it is neither shown nor saved in the shell history:
-
-```bash
-read -rs CUBRID_PASSWORD
-```
-
-Then add the server:
+Add the server from your project directory. Keep the single quotes: Claude Code then
+stores the reference `${CUBRID_PASSWORD}` instead of the password and reads the variable
+when it starts the server.
 
 ```bash
 claude mcp add \
   --env CUBRID_HOST=localhost \
   --env CUBRID_USER=readonly_user \
-  --env CUBRID_PASSWORD="$CUBRID_PASSWORD" \
+  --env 'CUBRID_PASSWORD=${CUBRID_PASSWORD}' \
   --env CUBRID_DATABASE=mydb \
   --transport stdio cubrid -- uvx cubrid-mcp-server
 ```
 
-To share the server with your team, use `.mcp.json` in the project root. That file is
-meant for version control, so refer to the password and never write it there:
+On Windows, run it in PowerShell on one line, without the backslashes at the line ends.
+The default local scope stores the server in `~/.claude.json`, outside the project. To share
+it with your team, use `.mcp.json` in the project root. That file is meant for version
+control, so refer to the password and never write it there:
 
 ```json
 {
@@ -271,7 +267,14 @@ meant for version control, so refer to the password and never write it there:
 }
 ```
 
-Each person sets `CUBRID_PASSWORD` in the environment that starts Claude Code.
+In both cases, each person sets `CUBRID_PASSWORD` in the environment that starts Claude
+Code. If it is missing, the server receives the text `${CUBRID_PASSWORD}` and the login fails.
+In Bash or Zsh, this command reads the password without showing it or saving it in the shell
+history. Start `claude` from the same terminal afterwards:
+
+```bash
+IFS= read -rs CUBRID_PASSWORD && export CUBRID_PASSWORD
+```
 
 ### Cursor
 
