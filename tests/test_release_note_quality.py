@@ -213,6 +213,9 @@ def test_a_mentioned_pr_is_not_a_second_description() -> None:
     link = EVIDENCE.split(" by ")[0]
     follow_up = f"- Follow-up to {link}: say so in the README {EVIDENCE.replace('10', '12')}"
     assert MODULE.violations(_added(CLI_CURATED, follow_up)) == []
+    twelve = link.replace("10", "12")
+    beside = f"- Fix eviction (follow-up to {link}). ({twelve}) by @someone."
+    assert MODULE.violations(_added(CLI_CURATED, beside)) == []
 
 
 def test_one_pr_may_appear_in_two_sections_and_in_several_upgrade_steps() -> None:

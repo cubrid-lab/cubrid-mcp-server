@@ -31,8 +31,9 @@ LINK = re.compile(r"\[([^\]\n]+)\]\([^\s)]+\)")
 PR_LINK = re.compile(r"\[#(\d+)\]\(https://github\.com/cubrid-lab/cubrid-mcp-server/pull/\1\)")
 BYLINE = re.compile(r"\bby (?:@[A-Za-z0-9-]+|Dependabot\b)")
 # The PR links right before a byline name the change itself. A link elsewhere in
-# the entry, such as "follow-up to #N", is only a reference.
-CREDITED_PRS = re.compile(rf"((?:{LINK.pattern}(?:[\s(),.&;]|\band\b)*)+){BYLINE.pattern}")
+# the entry, such as "follow-up to #N", is only a reference: a full stop or a
+# semicolon ends the credit group.
+CREDITED_PRS = re.compile(rf"((?:{LINK.pattern}(?:[\s(),&]|\band\b)*)+)[.;]?\s*{BYLINE.pattern}")
 # A credit list on its own line, as "Contributors:", "**Contributors:**",
 # "**Contributors**" or a heading. Prose that starts with the word is accepted.
 CREDIT_LABEL = r"(?:Contributors|First merged contributions|New contributors)"
