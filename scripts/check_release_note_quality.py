@@ -30,6 +30,9 @@ MAX_BODY_CHARS = 6000
 LINK = re.compile(r"\[([^\]\n]+)\]\([^\s)]+\)")
 PR_LINK = re.compile(r"\[#(\d+)\]\(https://github\.com/cubrid-lab/cubrid-mcp-server/pull/\1\)")
 BYLINE = re.compile(r"\bby (?:@[A-Za-z0-9-]+|Dependabot\b)")
+# The PR links right before a byline name the change itself. A link elsewhere in
+# the entry, such as "follow-up to #N", is only a reference.
+CREDITED_PRS = re.compile(rf"((?:{LINK.pattern}(?:[\s(),.&;]|\band\b)*)+){BYLINE.pattern}")
 # A credit list on its own line, as "Contributors:", "**Contributors:**",
 # "**Contributors**" or a heading. Prose that starts with the word is accepted.
 CREDIT_LABEL = r"(?:Contributors|First merged contributions|New contributors)"
@@ -75,6 +78,11 @@ def section_entries(chunk: str) -> list[str]:
     return [ENTRY_END.split(chunk[start:end], maxsplit=1)[0].strip() for start, end in spans]
 
 
+def credited_prs(entry: str) -> set[str]:
+    """Numbers of the PRs that an entry describes and credits, not those it only mentions."""
+    return {number for run in CREDITED_PRS.finditer(entry) for number in PR_LINK.findall(run[1])}
+
+
 def violations(body: str, footer: str = "") -> list[str]:
     """Return objective problems; a maintainer must also verify facts and credits.
 
@@ -100,6 +108,7 @@ def violations(body: str, footer: str = "") -> list[str]:
         title = match.group(1)
         chunk = body[match.end() : end]
         entries = section_entries(chunk)
+        credited: set[str] = set()
         if not entries:
             errors.append(f"empty section {title}")
         for line in entries:
@@ -114,6 +123,11 @@ def violations(body: str, footer: str = "") -> list[str]:
                 errors.append(
                     f"uncurated generated bullet in {title}; summarize outcome and cite evidence"
                 )
+            # One PR may need several separate steps under Upgrade notes.
+            prs = credited_prs(line) if title != "Upgrade notes" else set()
+            for number in sorted(prs & credited, key=int):
+                errors.append(f"two entries in {title} describe #{number}; merge them into one")
+            credited |= prs
             key = re.sub(r"\s+", " ", line.casefold())
             if key in seen:
                 errors.append(f"duplicate bullet in {title}")
