@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Name the connection in every audit record, so a log line shows which database a statement ran on. [#694](https://github.com/cubrid-lab/cubrid-mcp-server/pull/694) by @yeongseon.
+
 ### Fixed
 
 - **Client setup keeps the database password out of shared files (#484)** — the Claude Code and Cursor examples refer to `${CUBRID_PASSWORD}` or use a file in your home directory. ([#692](https://github.com/cubrid-lab/cubrid-mcp-server/pull/692)) by @yeongseon

@@ -73,6 +73,7 @@ Set `CUBRID_MCP_AUDIT_LOG=1` to emit one structured JSON record per executed sta
 | Field | Description |
 |-------|-------------|
 | `tool` | The MCP tool that ran the statement |
+| `connection` | The connection the statement ran on, `default` for the unnamed one |
 | `status` | `ok` or `error` |
 | `category` | The leading SQL keyword only (e.g. `SELECT`, `WITH`), read after comments and string literals are stripped — never the full statement |
 | `identifiers` | Table names extracted after `FROM`/`JOIN`, after the `INTO` of `INSERT`/`REPLACE`/`MERGE` and after an `UPDATE` that starts the statement or follows its `WITH` clause, via a strict identifier regex; anything that is not a bare identifier is dropped. After `INTO` and `UPDATE` only an unquoted name is kept: a double-quoted one is a string literal when the server runs with `ansi_quotes=no` |
