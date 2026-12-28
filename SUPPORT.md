@@ -1,19 +1,31 @@
 # Support
 
-## Getting Help
+## Before you ask
 
-- **Documentation**: [cubrid-lab.github.io/cubrid-mcp-server](https://cubrid-lab.github.io/cubrid-mcp-server/)
-- **Issues**: [GitHub Issues](https://github.com/cubrid-lab/cubrid-mcp-server/issues)
-- **Examples**: [cubrid-cookbook-python](https://github.com/cubrid-lab/cubrid-cookbook-python)
+- [Troubleshooting](docs/TROUBLESHOOTING.md) lists the error messages of the server and the MCP client, and what to do about each one. In Korean: [문제 해결](docs/ko/TROUBLESHOOTING.md).
+- [If something fails](docs/quickstart.md#if-something-fails) covers the steps of the Quick Start. In Korean: [문제가 생기면](docs/ko/quickstart.md#문제가-생기면).
+- The [documentation site](https://cubrid-lab.github.io/cubrid-mcp-server/) has the tool reference, the configuration and the security model.
 
-## Reporting Bugs
+## What to leave out
 
-Please use the [bug report template](https://github.com/cubrid-lab/cubrid-mcp-server/issues/new?template=bug_report.yml).
+Issues are public. Never paste passwords, connection strings or query results you would not publish. Check logs and client configuration files for them too, and replace host names, account names and table names that should stay private.
 
-## Feature Requests
+## Ask a question
 
-Please use the [feature request template](https://github.com/cubrid-lab/cubrid-mcp-server/issues/new?template=feature_request.yml).
+Use the [question form](https://github.com/cubrid-lab/cubrid-mcp-server/issues/new?template=question.yml) for help with installing, configuring or running the server.
 
-## Security
+## Report a bug
 
-For security vulnerabilities, please see [SECURITY.md](SECURITY.md).
+Use the [bug report form](https://github.com/cubrid-lab/cubrid-mcp-server/issues/new?template=bug_report.yml) if you can describe steps that reproduce the problem.
+
+## Suggest a feature
+
+Use the [feature request form](https://github.com/cubrid-lab/cubrid-mcp-server/issues/new?template=feature_request.yml).
+
+## Report a vulnerability
+
+Do not open an issue. Follow [SECURITY.md](SECURITY.md#reporting-a-vulnerability), which describes the private route.
+
+## Examples
+
+[cubrid-cookbook-python](https://github.com/cubrid-lab/cubrid-cookbook-python) has runnable examples for this server and the rest of the Python stack.
