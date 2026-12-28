@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - **Audit logging no longer scans SQL rejected for its length (#603)** — `execute_query`, `execute_write` and `explain_query` audited a request before the `CUBRID_MCP_MAX_SQL_LENGTH` check, and the error record then ran the SQL lexer over the whole oversized text twice (category and table names). A rejection for length now emits the same single `error` record with `error_type: ValueError` and the numeric `sql_length`, but `category` is `null` and `identifiers` is empty, and the text is not scanned. The client message, the per-connection limit, `explain_query` measuring the cleaned statement and every other audit field are unchanged.
+- Record the table an `INSERT INTO` or `UPDATE` writes to in the audit log's `identifiers`. A double-quoted target is left out, because it can be a string literal (`ansi_quotes=no`). A table name that can't be read in full is now dropped, after `FROM` and `JOIN` too, instead of being cut short or replaced by the next word. [#678](https://github.com/cubrid-lab/cubrid-mcp-server/pull/678) by @noahkhomer18.
 
 ### Documentation
 
