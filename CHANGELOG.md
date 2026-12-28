@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Deprecated
 
-- **`migrate_from_mysql` prompt (#555)** — it still works, but it will be removed in a later release, because this server supports CUBRID SQL only. Use the `write_cubrid_sql` prompt and describe what the statement should do. Tools and SQL checks are unchanged. By @yeongseon.
+- **`migrate_from_mysql` prompt (#555)** — it still works, but it will be removed in a later release, because this server supports CUBRID SQL only. Use the `write_cubrid_sql` prompt and describe what the statement should do. Tools and SQL checks are unchanged. [#699](https://github.com/cubrid-lab/cubrid-mcp-server/pull/699) by @yeongseon.
 
 ### Fixed
 
