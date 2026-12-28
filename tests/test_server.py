@@ -15,18 +15,7 @@ from cubrid_mcp_server.config import DEFAULT_CONNECTION, Config, ConnectionRegis
 from cubrid_mcp_server.context import AppContext
 from cubrid_mcp_server.database import Database
 from cubrid_mcp_server.safety import UnsafeSQLError
-from tests.helpers import single_context
-
-_TEST_CONFIG = Config(
-    host="h",
-    port=33000,
-    user="u",
-    password="",
-    database="d",
-    readonly=True,
-    max_chars=4000,
-    max_rows=1000,
-)
+from tests.helpers import TEST_CONFIG, TraceDatabase, single_context
 
 
 class FakeDatabase:
@@ -69,7 +58,7 @@ class FakeDatabase:
 @pytest.fixture
 def fake_db(monkeypatch: pytest.MonkeyPatch) -> FakeDatabase:
     fake = FakeDatabase()
-    monkeypatch.setattr(server, "_context", single_context(config=_TEST_CONFIG, database=fake))
+    monkeypatch.setattr(server, "_context", single_context(config=TEST_CONFIG, database=fake))
     return fake
 
 
@@ -231,79 +220,42 @@ def test_schema_definitions_unknown_table_raises(fake_db: FakeDatabase) -> None:
     assert "db_class" in fake_db.calls[0][0]
 
 
-class FakeCursor:
-    def __init__(self, parent: "FakeConnDatabase") -> None:
-        self.parent = parent
-        self.executed: list[str] = []
-        self._fetch: list[tuple[Any, ...]] = []
-
-    def execute(self, sql: str, params: tuple[Any, ...] | None = None) -> None:
-        self.executed.append(sql)
-        upper = sql.strip().upper()
-        if upper.startswith("SET TRACE") or upper == "":
-            self._fetch = []
-        elif upper.startswith("SHOW TRACE"):
-            self._fetch = [("\nTrace Statistics:\n  SELECT (time: 1)\n",)]
-        else:
-            self._fetch = [(1,)]
-
-    def fetchall(self) -> list[tuple[Any, ...]]:
-        return self._fetch
-
-    def close(self) -> None:
-        pass
+@pytest.fixture
+def trace_db(monkeypatch: pytest.MonkeyPatch) -> TraceDatabase:
+    """A fresh ``explain_query`` database behind the read-only test config."""
+    fake = TraceDatabase()
+    monkeypatch.setattr(server, "_context", single_context(config=TEST_CONFIG, database=fake))
+    return fake
 
 
-class FakeConnDatabase(FakeDatabase):
-    def __init__(self) -> None:
-        super().__init__()
-        self.cursors: list[FakeCursor] = []
-        self.rolled_back = False
-
-    def _make_conn(self) -> Any:
-        outer = self
-
-        class _Conn:
-            def cursor(self_inner) -> FakeCursor:
-                cur = FakeCursor(outer)
-                outer.cursors.append(cur)
-                return cur
-
-            def rollback(self_inner) -> None:
-                outer.rolled_back = True
-
-        return _Conn()
-
-    def exclusive(self, **_kwargs: Any) -> Any:
-        from contextlib import contextmanager
-
-        @contextmanager
-        def _cm() -> Any:
-            yield self._make_conn()
-
-        return _cm()
-
-    # Reuse the production trace lifecycle so this fake exercises the real
-    # SET TRACE ON/OFF + rollback cleanup path (driven by our exclusive()).
-    _safe_close_cursor = staticmethod(Database._safe_close_cursor)
-    _reset_trace_state = Database._reset_trace_state
-    trace_enabled = Database.trace_enabled
-
-    def connect(self) -> Any:
-        return self._make_conn()
-
-
-def test_explain_query_uses_trace(monkeypatch: pytest.MonkeyPatch) -> None:
-    fake = FakeConnDatabase()
-    monkeypatch.setattr(server, "_context", single_context(config=_TEST_CONFIG, database=fake))
+def test_explain_query_uses_trace(trace_db: TraceDatabase) -> None:
     result = server.explain_query("SELECT 1")
     assert result["sql"] == "SELECT 1"
     assert "Trace Statistics" in result["plan"]
-    executed = [s for cur in fake.cursors for s in cur.executed]
-    assert any("SET TRACE ON" in s for s in executed)
-    assert any("SHOW TRACE" in s for s in executed)
-    assert any("SET TRACE OFF" in s for s in executed)
-    assert fake.rolled_back is True
+    assert [sql for cursor in trace_db.cursors for sql in cursor.executed] == [
+        "SET TRACE ON",
+        "SELECT 1",
+        "SHOW TRACE",
+        "SET TRACE OFF",
+    ]
+    assert trace_db.rolled_back is True
+
+
+@pytest.mark.parametrize(
+    ("sql", "cleaned"),
+    [
+        ("select 1", "select 1"),
+        ("  SELECT 1  ", "SELECT 1"),
+        ("SELECT 1;", "SELECT 1"),
+        ("with cte as (select 1) select * from cte", "with cte as (select 1) select * from cte"),
+    ],
+)
+def test_explain_query_strips_padding_and_the_trailing_semicolon(
+    trace_db: TraceDatabase, sql: str, cleaned: str
+) -> None:
+    result = server.explain_query(sql)
+    assert result["sql"] == cleaned
+    assert "Trace Statistics" in result["plan"]
 
 
 @pytest.mark.parametrize(
@@ -312,63 +264,63 @@ def test_explain_query_uses_trace(monkeypatch: pytest.MonkeyPatch) -> None:
         "-- investigate\nSELECT 1",
         "/* investigate */ SELECT 1",
         "/* investigate */ WITH x AS (SELECT 1) SELECT * FROM x",
+        "SELECT*FROM t",
+        "(SELECT 1)",
+        "((SELECT 1)) UNION (SELECT 2)",
+        "/* c */ (SELECT 1)",
+        "WITH(x) AS (SELECT 1) SELECT * FROM x",
     ],
 )
-def test_explain_query_accepts_leading_comments(sql: str, monkeypatch: pytest.MonkeyPatch) -> None:
-    fake = FakeConnDatabase()
-    monkeypatch.setattr(server, "_context", single_context(config=_TEST_CONFIG, database=fake))
-    result = server.explain_query(sql)
-    assert result["sql"] == sql
+def test_explain_query_reads_the_leading_keyword_like_the_checks(
+    trace_db: TraceDatabase, sql: str
+) -> None:
+    assert server.explain_query(sql)["sql"] == sql
 
 
 @pytest.mark.parametrize(
-    "sql",
+    ("sql", "message"),
     [
-        "-- only a comment",
-        "/* c */",
-        "/* SELECT */ DELETE FROM t",
+        ("   ", "empty SQL statement"),
+        ("SHOW TABLES", "only accepts SELECT or WITH"),
+        ("DESC t", "only accepts SELECT or WITH"),
+        ("DROP TABLE users", "only accepts SELECT or WITH"),
+        ("INSERT INTO users VALUES (1)", "only accepts SELECT or WITH"),
+        ("UPDATE users SET x=1", "only accepts SELECT or WITH"),
+        ("DELETE FROM users", "only accepts SELECT or WITH"),
+        ("KILL (SELECT 1)", "only accepts SELECT or WITH"),
+        ("x (SELECT 1)", "only accepts SELECT or WITH"),
+        ("-- only a comment", "empty SQL statement"),
+        ("/* c */", "empty SQL statement"),
+        ("/* SELECT */ DELETE FROM t", "only accepts SELECT or WITH"),
+        ("SELECT 1; DROP TABLE users", "multi-statement"),
     ],
 )
-def test_explain_query_rejects_comment_only_and_commented_writes(
-    sql: str, monkeypatch: pytest.MonkeyPatch
+def test_explain_query_rejects_before_opening_a_cursor(
+    trace_db: TraceDatabase, sql: str, message: str
 ) -> None:
-    monkeypatch.setattr(
-        server, "_context", single_context(config=_TEST_CONFIG, database=FakeConnDatabase())
-    )
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=message):
         server.explain_query(sql)
+    assert trace_db.cursors == []
 
 
-def test_explain_query_rejects_non_select(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(
-        server, "_context", single_context(config=_TEST_CONFIG, database=FakeConnDatabase())
-    )
+def test_explain_query_always_read_only_even_when_readonly_disabled(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """explain_query rejects writes regardless of CUBRID_MCP_READONLY (#59)."""
+    fake = TraceDatabase()
+    config = replace(TEST_CONFIG, readonly=False)
+    monkeypatch.setattr(server, "_context", single_context(config=config, database=fake))
     with pytest.raises(ValueError):
-        server.explain_query("DROP TABLE users")
+        server.explain_query("DELETE FROM users")
+    assert fake.cursors == []
 
 
-def test_explain_query_rejects_multistatement(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(
-        server, "_context", single_context(config=_TEST_CONFIG, database=FakeConnDatabase())
-    )
-    with pytest.raises((ValueError, UnsafeSQLError)):
-        server.explain_query("SELECT 1; DROP TABLE users")
-
-
-def test_explain_query_rejects_empty(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(
-        server, "_context", single_context(config=_TEST_CONFIG, database=FakeConnDatabase())
-    )
-    with pytest.raises(ValueError):
-        server.explain_query("   ")
-
-
-_SHORT_SQL_CONFIG = replace(_TEST_CONFIG, max_sql_length=32)
+_SHORT_SQL_CONFIG = replace(TEST_CONFIG, max_sql_length=32)
 
 
 def test_explain_query_rejects_oversized_sql(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(
-        server, "_context", single_context(config=_SHORT_SQL_CONFIG, database=FakeConnDatabase())
+        server, "_context", single_context(config=_SHORT_SQL_CONFIG, database=TraceDatabase())
     )
     with pytest.raises(ValueError, match="CUBRID_MCP_MAX_SQL_LENGTH"):
         server.explain_query("SELECT " + "a" * 100)
@@ -480,21 +432,11 @@ def test_unknown_table_name_at_the_echo_limit_stays_whole(fake_db: FakeDatabase)
     assert str(raised.value) == f"unknown table: {longest!r}"
 
 
-def test_table_row_counts_defaults_to_all(fake_db: FakeDatabase) -> None:
+@pytest.mark.parametrize("args", [(), (None,)], ids=["omitted", "none"])
+def test_table_row_counts_defaults_to_all(fake_db: FakeDatabase, args: tuple[None, ...]) -> None:
     fake_db.queue([("users",)])
     fake_db.queue([(3,)])
-    result = server.table_row_counts()
-    assert result == {
-        "tables": [{"table": "users", "row_count": 3}],
-        "truncated": False,
-        "total_tables": 1,
-    }
-
-
-def test_table_row_counts_explicit_none_defaults_to_all(fake_db: FakeDatabase) -> None:
-    fake_db.queue([("users",)])
-    fake_db.queue([(3,)])
-    result = server.table_row_counts(None)
+    result = server.table_row_counts(*args)
     assert result == {
         "tables": [{"table": "users", "row_count": 3}],
         "truncated": False,
@@ -585,16 +527,7 @@ def test_list_class_hierarchy_unknown_table_raises(fake_db: FakeDatabase) -> Non
 def test_execute_query_renders_and_truncates(
     fake_db: FakeDatabase, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    cfg = Config(
-        host="h",
-        port=33000,
-        user="u",
-        password="",
-        database="d",
-        readonly=True,
-        max_chars=10,
-        max_rows=1000,
-    )
+    cfg = replace(TEST_CONFIG, max_chars=10)
     monkeypatch.setattr(server, "_context", single_context(config=cfg, database=fake_db))
     fake_db.queue([("short",), ("a-much-longer-row",)])
     result = server.execute_query("SELECT 1")
@@ -709,8 +642,8 @@ def two_connections(monkeypatch: pytest.MonkeyPatch) -> tuple[FakeDatabase, Fake
     default_db, reporting_db = FakeDatabase(), FakeDatabase()
     registry = ConnectionRegistry(
         configs={
-            DEFAULT_CONNECTION: _TEST_CONFIG,
-            "reporting": replace(_TEST_CONFIG, database="reports"),
+            DEFAULT_CONNECTION: TEST_CONFIG,
+            "reporting": replace(TEST_CONFIG, database="reports"),
         },
         default_name=DEFAULT_CONNECTION,
     )
@@ -871,8 +804,8 @@ def test_connection_selector_routes_to_named_database(
 
     default_db = FakeDatabase()
     reporting_db = FakeDatabase()
-    reporting_cfg = replace(_TEST_CONFIG, host="reporting-db", database="reports")
-    registry = ConnectionRegistry(configs={"default": _TEST_CONFIG, "reporting": reporting_cfg})
+    reporting_cfg = replace(TEST_CONFIG, host="reporting-db", database="reports")
+    registry = ConnectionRegistry(configs={"default": TEST_CONFIG, "reporting": reporting_cfg})
     ctx = AppContext(
         registry=registry,
         databases={"default": default_db, "reporting": reporting_db},  # type: ignore[dict-item]
@@ -893,7 +826,7 @@ def test_connection_selector_unknown_raises(monkeypatch: pytest.MonkeyPatch) -> 
     from cubrid_mcp_server.config import ConfigError
 
     fake = FakeDatabase()
-    monkeypatch.setattr(server, "_context", single_context(config=_TEST_CONFIG, database=fake))
+    monkeypatch.setattr(server, "_context", single_context(config=TEST_CONFIG, database=fake))
     with pytest.raises(ConfigError, match="unknown connection"):
         server.all_table_names(connection="nope")
 
@@ -1164,7 +1097,8 @@ class TestOracleReviewFixes:
         """Oracle: NOW()/CURRENT_DATE are supported aliases."""
         from cubrid_mcp_server.server import _SQL_DIALECT_GUIDE
 
-        assert "also works" in _SQL_DIALECT_GUIDE  # NOW() acknowledged
+        assert "NOW() also works" in _SQL_DIALECT_GUIDE
+        assert "CURRENT_DATE also works" in _SQL_DIALECT_GUIDE
 
     def test_serial_not_called_type(self):
         """Oracle: SERIAL is an object, not a type."""
@@ -1251,7 +1185,7 @@ def test_tools_hide_connection_details_when_connect_fails(
 
 # --- execute_query stays read-only when CUBRID_MCP_READONLY=0 (#235) ---
 
-_WHITELIST_OFF_CONFIG = replace(_TEST_CONFIG, readonly=False)
+_WHITELIST_OFF_CONFIG = replace(TEST_CONFIG, readonly=False)
 
 
 class _RecordingCursor:
@@ -1426,15 +1360,11 @@ def test_execute_query_rejects_side_effect_functions_when_whitelist_off(
 
 
 @pytest.mark.parametrize("sql", _SIDE_EFFECT_SELECTS)
-def test_explain_query_rejects_side_effect_functions(
-    sql: str, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_explain_query_rejects_side_effect_functions(trace_db: TraceDatabase, sql: str) -> None:
     """explain_query executes its statement, so it rejects the same forms (#295)."""
-    fake = FakeConnDatabase()
-    monkeypatch.setattr(server, "_context", single_context(config=_TEST_CONFIG, database=fake))
     with pytest.raises(UnsafeSQLError, match="is not permitted in read-only mode"):
         server.explain_query(sql)
-    assert fake.cursors == []
+    assert trace_db.cursors == []
 
 
 def test_execute_query_allows_current_value(fake_db: FakeDatabase) -> None:
@@ -1504,7 +1434,7 @@ def test_unqualified_name_prefers_the_configured_users_table(
     owner_db: FakeDatabase, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     # CUBRID resolves an unqualified name to the current user's table, too.
-    config = replace(_TEST_CONFIG, user="other")
+    config = replace(TEST_CONFIG, user="other")
     monkeypatch.setattr(server, "_context", single_context(config=config, database=owner_db))
     owner_db.queue(_TWO_OWNERS)
     server.list_indexes("T")
@@ -1564,52 +1494,8 @@ def test_schema_resource_reads_an_owner_qualified_table(owner_db: FakeDatabase) 
 # --- explain_query matches execute_query (#299) ---
 
 
-@pytest.mark.parametrize(
-    "sql",
-    [
-        "SELECT*FROM t",
-        "(SELECT 1)",
-        "((SELECT 1)) UNION (SELECT 2)",
-        "/* c */ (SELECT 1)",
-        "WITH(x) AS (SELECT 1) SELECT * FROM x",
-    ],
-)
-def test_explain_query_reads_the_leading_keyword_like_the_checks(
-    sql: str, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    fake = FakeConnDatabase()
-    monkeypatch.setattr(server, "_context", single_context(config=_TEST_CONFIG, database=fake))
-    assert server.explain_query(sql)["sql"] == sql
-
-
-@pytest.mark.parametrize("sql", ["SHOW TABLES", "DESC t", "KILL (SELECT 1)", "x (SELECT 1)"])
-def test_explain_query_still_accepts_only_select_and_with(
-    sql: str, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    fake = FakeConnDatabase()
-    monkeypatch.setattr(server, "_context", single_context(config=_TEST_CONFIG, database=fake))
-    with pytest.raises(ValueError, match="only accepts SELECT or WITH"):
-        server.explain_query(sql)
-    assert fake.cursors == []
-
-
-def test_explain_query_caps_the_plan(monkeypatch: pytest.MonkeyPatch) -> None:
-    fake = FakeConnDatabase()
-    config = replace(_TEST_CONFIG, max_chars=10)
-    monkeypatch.setattr(server, "_context", single_context(config=config, database=fake))
-    result = server.explain_query("SELECT 1")
-    assert result["plan"] == "Trace Sta…"
-    assert result["truncated"] is True
-    monkeypatch.setattr(
-        server,
-        "_context",
-        single_context(config=replace(_TEST_CONFIG, max_chars=4000), database=fake),
-    )
-    assert server.explain_query("SELECT 1")["truncated"] is False
-
-
 @pytest.mark.parametrize(("max_chars", "truncated"), [(10, True), (4000, False)])
-def test_explain_query_audits_the_truncated_flag(
+def test_explain_query_caps_the_plan_and_audits_the_truncated_flag(
     monkeypatch: pytest.MonkeyPatch, max_chars: int, truncated: bool
 ) -> None:
     import io
@@ -1618,12 +1504,14 @@ def test_explain_query_audits_the_truncated_flag(
 
     buf = io.StringIO()
     context = single_context(
-        config=replace(_TEST_CONFIG, max_chars=max_chars),
-        database=FakeConnDatabase(),
+        config=replace(TEST_CONFIG, max_chars=max_chars),
+        database=TraceDatabase(),
         audit=AuditLogger(True, stream=buf),
     )
     monkeypatch.setattr(server, "_context", context)
-    assert server.explain_query("SELECT 1")["truncated"] is truncated
+    result = server.explain_query("SELECT 1")
+    assert result["truncated"] is truncated
+    assert (result["plan"] == "Trace Sta…") is truncated
     (record,) = [json.loads(line) for line in buf.getvalue().splitlines()]
     assert record["tool"] == "explain_query"
     assert record["truncated"] is truncated

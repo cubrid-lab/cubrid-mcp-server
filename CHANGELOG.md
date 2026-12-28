@@ -21,6 +21,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Release-note length and credit gate (#661):** `make release-check` now rejects a candidate whose introduction exceeds 300 visible characters, whose entry exceeds 350 or whose published body, with its compare link, exceeds 6,000. Every entry needs a linked local PR, every entry outside `Upgrade notes` needs an inline byline, and detached contributor lists are refused. Link destinations are not counted, and 0.8.0 and older are not checked.
 
+### Tests
+
+- Remove duplicate SQL-safety, `explain_query` and connection-cleanup tests, and share one test config and one trace fake. No distinct check is lost. [#698](https://github.com/cubrid-lab/cubrid-mcp-server/pull/698) by @yeongseon.
+
 ## [0.8.1] - 2026-12-07
 
 This patch improves query result reliability, row fetching and error redaction, and updates setup guidance and release tooling.
