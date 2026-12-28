@@ -134,8 +134,10 @@ def two_connections(
     environment = {
         "CUBRID_MCP_READONLY": "1",
         "CUBRID_MCP_WRITE": "0",
+        "CUBRID_MCP_MAX_CHARS": "4000",
         "CUBRID_OTHER_MCP_READONLY": "1",
         "CUBRID_OTHER_MCP_WRITE": "0",
+        "CUBRID_OTHER_MCP_MAX_CHARS": "4000",
         "CUBRID_USER": first.user,
         "CUBRID_PASSWORD": first.password,
         "CUBRID_CONNECTIONS": "other",
