@@ -457,7 +457,23 @@ opens it):
 
 ### Claude Code
 
-Add to `.mcp.json` in your project root:
+Add the server from your project directory. Keep the single quotes: Claude Code then
+stores the reference `${CUBRID_PASSWORD}` instead of the password and reads the variable
+when it starts the server.
+
+```bash
+claude mcp add \
+  --env CUBRID_HOST=localhost \
+  --env CUBRID_USER=mcp_reader \
+  --env 'CUBRID_PASSWORD=${CUBRID_PASSWORD}' \
+  --env CUBRID_DATABASE=testdb \
+  --transport stdio cubrid -- "/path/to/.venv/bin/cubrid-mcp-server"
+```
+
+On Windows, run it in PowerShell on one line, without the backslashes at the line ends.
+The default local scope stores the server in `~/.claude.json`, outside the project. To share
+it with your team, use `.mcp.json` in the project root. That file is meant for version
+control, so refer to the password and never write it there:
 
 ```json
 {
@@ -468,16 +484,32 @@ Add to `.mcp.json` in your project root:
         "CUBRID_HOST": "localhost",
         "CUBRID_DATABASE": "testdb",
         "CUBRID_USER": "mcp_reader",
-        "CUBRID_PASSWORD": "the mcp_reader password"
+        "CUBRID_PASSWORD": "${CUBRID_PASSWORD}"
       }
     }
   }
 }
 ```
 
+In both cases, each person sets `CUBRID_PASSWORD` in the environment that starts Claude
+Code. If it is missing, the server receives the text `${CUBRID_PASSWORD}` and the login fails.
+In Bash or Zsh, this command reads the password without showing it or saving it in the shell
+history. Start `claude` from the same terminal afterwards:
+
+```bash
+IFS= read -rs CUBRID_PASSWORD && export CUBRID_PASSWORD
+```
+
+In PowerShell:
+
+```powershell
+$env:CUBRID_PASSWORD = [System.Net.NetworkCredential]::new('', (Read-Host 'CUBRID password' -AsSecureString)).Password
+```
+
 ### Cursor
 
-Add to `.cursor/mcp.json`:
+Add to `~/.cursor/mcp.json` in your home directory. Do not put the password in a
+project's `.cursor/mcp.json`, which is easy to commit:
 
 ```json
 {
