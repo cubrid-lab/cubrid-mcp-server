@@ -72,6 +72,20 @@ def _run(connection: Any, sql: str) -> list[tuple[Any, ...]]:
         cursor.close()
 
 
+def _remove(admin: Any, identities: list[_Identity]) -> list[str]:
+    """Drop every table and user on its own, so that one failure leaves the others removed."""
+    failed: list[str] = []
+    for identity in identities:
+        for sql in (f"DROP TABLE {identity.table}", f"DROP USER {identity.user}"):
+            try:
+                admin.rollback()
+                _run(admin, sql)
+                admin.commit()
+            except Exception as exc:
+                failed.append(f"{sql}: {exc}")
+    return failed
+
+
 @pytest.fixture
 def identities() -> Iterator[tuple[_Identity, _Identity]]:
     """Two users, each with ``SELECT`` on its own table. Removes only what it created."""
@@ -86,26 +100,28 @@ def identities() -> Iterator[tuple[_Identity, _Identity]]:
         for side in "ab"
     )
     admin = _admin()
-    undo: list[str] = []
+    created: list[_Identity] = []
+    setup_error: Exception | None = None
     try:
         for identity in (first, second):
             _run(admin, f"CREATE TABLE {identity.table} (id INT PRIMARY KEY, note VARCHAR(60))")
-            undo.append(f"DROP TABLE {identity.table}")
             values = ", ".join(f"({n}, '{identity.sentinel}')" for n in range(_ROWS))
             _run(admin, f"INSERT INTO {identity.table} VALUES {values}")
             _run(admin, f"CREATE USER {identity.user} PASSWORD '{identity.password}'")
-            undo.append(f"DROP USER {identity.user}")
             _run(admin, f"GRANT SELECT ON {identity.table} TO {identity.user}")
-            admin.commit()
+            admin.commit()  # DDL is transactional: before this, a failure leaves nothing.
+            created.append(identity)
         yield first, second
+    except Exception as exc:
+        setup_error = exc
+        raise
     finally:
-        try:
-            admin.rollback()
-            for sql in reversed(undo):
-                _run(admin, sql)
-            admin.commit()
-        finally:
-            admin.close()
+        left_behind = "; ".join(_remove(admin, created))
+        admin.close()
+        if left_behind and setup_error is not None:
+            setup_error.add_note(f"cleanup failed too: {left_behind}")
+        elif left_behind:
+            pytest.fail(f"cleanup failed: {left_behind}", pytrace=False)
 
 
 @pytest.fixture
@@ -114,9 +130,12 @@ def two_connections(
 ) -> Iterator[tuple[_Identity, _Identity]]:
     """The server with the first user as default connection and the second as ``other``."""
     first, second = identities
-    for name in ("CUBRID_MCP_READONLY", "CUBRID_MCP_WRITE", "CUBRID_MCP_MAX_ROWS"):
-        monkeypatch.delenv(name, raising=False)
+    monkeypatch.delenv("CUBRID_MCP_MAX_ROWS", raising=False)
     environment = {
+        "CUBRID_MCP_READONLY": "1",
+        "CUBRID_MCP_WRITE": "0",
+        "CUBRID_OTHER_MCP_READONLY": "1",
+        "CUBRID_OTHER_MCP_WRITE": "0",
         "CUBRID_USER": first.user,
         "CUBRID_PASSWORD": first.password,
         "CUBRID_CONNECTIONS": "other",
