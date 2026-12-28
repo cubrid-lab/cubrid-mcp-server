@@ -232,7 +232,27 @@ Add to Claude Desktop's configuration file (Settings → Developer → Edit Conf
 
 ### Claude Code
 
-Add to `.mcp.json` in your project root:
+Add the server from your project directory. The default local scope stores it in
+`~/.claude.json`, outside the project, so the password cannot be committed. First read the
+password, so it is neither shown nor saved in the shell history:
+
+```bash
+read -rs CUBRID_PASSWORD
+```
+
+Then add the server:
+
+```bash
+claude mcp add \
+  --env CUBRID_HOST=localhost \
+  --env CUBRID_USER=readonly_user \
+  --env CUBRID_PASSWORD="$CUBRID_PASSWORD" \
+  --env CUBRID_DATABASE=mydb \
+  --transport stdio cubrid -- uvx cubrid-mcp-server
+```
+
+To share the server with your team, use `.mcp.json` in the project root. That file is
+meant for version control, so refer to the password and never write it there:
 
 ```json
 {
@@ -243,7 +263,7 @@ Add to `.mcp.json` in your project root:
       "env": {
         "CUBRID_HOST": "localhost",
         "CUBRID_USER": "readonly_user",
-        "CUBRID_PASSWORD": "secret",
+        "CUBRID_PASSWORD": "${CUBRID_PASSWORD}",
         "CUBRID_DATABASE": "mydb"
       }
     }
@@ -251,9 +271,12 @@ Add to `.mcp.json` in your project root:
 }
 ```
 
+Each person sets `CUBRID_PASSWORD` in the environment that starts Claude Code.
+
 ### Cursor
 
-Add to `.cursor/mcp.json`:
+Add to `~/.cursor/mcp.json` in your home directory. Do not put the password in a
+project's `.cursor/mcp.json`, which is easy to commit:
 
 ```json
 {

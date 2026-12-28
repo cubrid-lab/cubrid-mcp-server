@@ -437,7 +437,27 @@ macOS에서는 `~/Library/Application Support/Claude/claude_desktop_config.json`
 
 ### Claude Code
 
-프로젝트 루트의 `.mcp.json`에 추가합니다.
+프로젝트 디렉터리에서 서버를 추가합니다. 기본값인 로컬 범위는 설정을 프로젝트 밖의
+`~/.claude.json`에 저장하므로 비밀번호가 커밋되지 않습니다. 먼저 비밀번호를 입력받습니다.
+화면에 표시되지 않고 셸 기록에도 남지 않습니다.
+
+```bash
+read -rs CUBRID_PASSWORD
+```
+
+그다음 서버를 추가합니다.
+
+```bash
+claude mcp add \
+  --env CUBRID_HOST=localhost \
+  --env CUBRID_USER=mcp_reader \
+  --env CUBRID_PASSWORD="$CUBRID_PASSWORD" \
+  --env CUBRID_DATABASE=testdb \
+  --transport stdio cubrid -- /path/to/.venv/bin/cubrid-mcp-server
+```
+
+팀과 서버 설정을 공유하려면 프로젝트 루트의 `.mcp.json`을 사용합니다. 이 파일은 버전 관리에
+넣기 위한 파일이므로, 비밀번호를 직접 쓰지 말고 환경 변수를 참조하세요.
 
 ```json
 {
@@ -448,16 +468,19 @@ macOS에서는 `~/Library/Application Support/Claude/claude_desktop_config.json`
         "CUBRID_HOST": "localhost",
         "CUBRID_DATABASE": "testdb",
         "CUBRID_USER": "mcp_reader",
-        "CUBRID_PASSWORD": "the mcp_reader password"
+        "CUBRID_PASSWORD": "${CUBRID_PASSWORD}"
       }
     }
   }
 }
 ```
 
+각자 Claude Code를 시작하는 환경에 `CUBRID_PASSWORD`를 설정합니다.
+
 ### Cursor
 
-`.cursor/mcp.json`에 추가합니다.
+홈 디렉터리의 `~/.cursor/mcp.json`에 추가합니다. 프로젝트의 `.cursor/mcp.json`은 커밋되기 쉬우므로
+비밀번호를 넣지 마세요.
 
 ```json
 {
