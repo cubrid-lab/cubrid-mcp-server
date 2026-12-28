@@ -276,6 +276,12 @@ history. Start `claude` from the same terminal afterwards:
 IFS= read -rs CUBRID_PASSWORD && export CUBRID_PASSWORD
 ```
 
+In PowerShell:
+
+```powershell
+$env:CUBRID_PASSWORD = [System.Net.NetworkCredential]::new('', (Read-Host 'CUBRID password' -AsSecureString)).Password
+```
+
 ### Cursor
 
 Add to `~/.cursor/mcp.json` in your home directory. Do not put the password in a

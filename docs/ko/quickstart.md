@@ -479,6 +479,12 @@ Windows에서는 PowerShell에서 줄 끝의 백슬래시를 빼고 한 줄로 �
 IFS= read -rs CUBRID_PASSWORD && export CUBRID_PASSWORD
 ```
 
+PowerShell에서는 다음 명령을 사용합니다.
+
+```powershell
+$env:CUBRID_PASSWORD = [System.Net.NetworkCredential]::new('', (Read-Host 'CUBRID password' -AsSecureString)).Password
+```
+
 ### Cursor
 
 홈 디렉터리의 `~/.cursor/mcp.json`에 추가합니다. 프로젝트의 `.cursor/mcp.json`은 커밋되기 쉬우므로
