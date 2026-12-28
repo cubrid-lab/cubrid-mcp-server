@@ -232,7 +232,23 @@ Add to Claude Desktop's configuration file (Settings → Developer → Edit Conf
 
 ### Claude Code
 
-Add to `.mcp.json` in your project root:
+Add the server from your project directory. Keep the single quotes: Claude Code then
+stores the reference `${CUBRID_PASSWORD}` instead of the password and reads the variable
+when it starts the server.
+
+```bash
+claude mcp add \
+  --env CUBRID_HOST=localhost \
+  --env CUBRID_USER=readonly_user \
+  --env 'CUBRID_PASSWORD=${CUBRID_PASSWORD}' \
+  --env CUBRID_DATABASE=mydb \
+  --transport stdio cubrid -- uvx cubrid-mcp-server
+```
+
+On Windows, run it in PowerShell on one line, without the backslashes at the line ends.
+The default local scope stores the server in `~/.claude.json`, outside the project. To share
+it with your team, use `.mcp.json` in the project root. That file is meant for version
+control, so refer to the password and never write it there:
 
 ```json
 {
@@ -243,7 +259,7 @@ Add to `.mcp.json` in your project root:
       "env": {
         "CUBRID_HOST": "localhost",
         "CUBRID_USER": "readonly_user",
-        "CUBRID_PASSWORD": "secret",
+        "CUBRID_PASSWORD": "${CUBRID_PASSWORD}",
         "CUBRID_DATABASE": "mydb"
       }
     }
@@ -251,9 +267,25 @@ Add to `.mcp.json` in your project root:
 }
 ```
 
+In both cases, each person sets `CUBRID_PASSWORD` in the environment that starts Claude
+Code. If it is missing, the server receives the text `${CUBRID_PASSWORD}` and the login fails.
+In Bash or Zsh, this command reads the password without showing it or saving it in the shell
+history. Start `claude` from the same terminal afterwards:
+
+```bash
+IFS= read -rs CUBRID_PASSWORD && export CUBRID_PASSWORD
+```
+
+In PowerShell:
+
+```powershell
+$env:CUBRID_PASSWORD = [System.Net.NetworkCredential]::new('', (Read-Host 'CUBRID password' -AsSecureString)).Password
+```
+
 ### Cursor
 
-Add to `.cursor/mcp.json`:
+Add to `~/.cursor/mcp.json` in your home directory. Do not put the password in a
+project's `.cursor/mcp.json`, which is easy to commit:
 
 ```json
 {
@@ -309,7 +341,7 @@ Set `CUBRID_MCP_AUDIT_LOG=1` to record every executed statement (`execute_query`
 | `tool` | The MCP tool that ran the statement (`execute_query` / `explain_query` / `execute_write`). |
 | `status` | `ok` or `error`. |
 | `category` | The leading SQL keyword only (e.g. `SELECT`, `WITH`), read after comments and string literals are stripped — never the full statement. |
-| `identifiers` | Table names extracted after `FROM`/`JOIN` via a strict identifier regex; anything that is not a bare identifier (values, literals, expressions) is dropped. |
+| `identifiers` | Table names extracted after `FROM`/`JOIN`, after the `INTO` of `INSERT`/`REPLACE`/`MERGE` and after an `UPDATE` that starts the statement or follows its `WITH` clause, via a strict identifier regex; anything that is not a bare identifier (values, literals, expressions) is dropped. After `INTO` and `UPDATE` only an unquoted name is kept: a double-quoted one is a string literal when the server runs with `ansi_quotes=no`. |
 | `sql_length` | Length of the submitted SQL, in characters. |
 | `row_count`, `truncated` | Result size and whether output was truncated (success only). |
 | `duration_ms` | Wall-clock duration of the call, in integer milliseconds. |
