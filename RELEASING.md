@@ -104,10 +104,7 @@ publication source, has the rewritten form.
 Unknown format or heading, candidate mismatch, invalid date, or stale main fail
 closed. The composed candidate passes `make release-check VERSION=X.Y.Z`
 (including both `.mcpb/server.json` versions) before it is pushed.
-Main is checked before generation, composition and push. The old preparer
-script/tests (`scripts/prepare_release.py`) remain as historical offline
-utilities; they have no workflow entry point and must not be used to open a
-second production release PR.
+Main is checked before generation, composition and push.
 
 ### 2. Freeze, review and validate the release PR
 
