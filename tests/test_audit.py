@@ -10,6 +10,7 @@ from __future__ import annotations
 import io
 import json
 import logging
+import os
 from dataclasses import replace
 from typing import Any
 
@@ -319,6 +320,39 @@ def test_records_name_the_connection_that_ran_the_statement(
         ("default", "ok"),
         ("reporting", "error"),
     ]
+
+
+def test_context_from_env_names_each_connection_in_its_records(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # The server builds its loggers in from_env(), not in the constructor.
+    env = {
+        "CUBRID_HOST": "h",
+        "CUBRID_DATABASE": "d",
+        "CUBRID_USER": "u",
+        "CUBRID_PASSWORD": "",
+        "CUBRID_MCP_AUDIT_LOG": "1",
+        "CUBRID_CONNECTIONS": "reporting",
+        "CUBRID_REPORTING_HOST": "h2",
+        "CUBRID_REPORTING_DATABASE": "d2",
+        "CUBRID_REPORTING_USER": "u2",
+        "CUBRID_REPORTING_PASSWORD": "",
+        "CUBRID_REPORTING_MCP_AUDIT_LOG": "1",
+    }
+    for key in [name for name in os.environ if name.startswith("CUBRID_")]:
+        monkeypatch.delenv(key)
+    for key, value in env.items():
+        monkeypatch.setenv(key, value)
+    monkeypatch.setattr(
+        "cubrid_mcp_server.context.Database", lambda config: FakeDatabase(rows=[(1,)])
+    )
+    monkeypatch.setattr(server, "_context", AppContext.from_env())
+
+    server.execute_query("SELECT 1")
+    server.execute_query("SELECT 1", connection="reporting")
+
+    records = [json.loads(line) for line in capsys.readouterr().err.splitlines() if line[0] == "{"]
+    assert [r["connection"] for r in records] == ["default", "reporting"]
 
 
 def test_execute_query_no_audit_when_disabled(monkeypatch: pytest.MonkeyPatch) -> None:
