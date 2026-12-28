@@ -362,6 +362,14 @@ pytest tests/test_integration.py::TestCubridIntegration::test_concurrent_tool_ca
 MCP stdio 전송의 동시성, 커넥션 풀 또는 요청별 트랜잭션 격리를 검증하는 것은
 아닙니다.
 
+## 도움 받기
+
+1. 빠른 시작이 중간에 멈췄다면 [문제가 생기면](ko/quickstart.md#if-something-fails)에서 메시지를 찾아보세요.
+2. 직접 구성한 환경이라면 오류 메시지와 해결 방법을 모아 둔 [문제 해결](ko/TROUBLESHOOTING.md)부터 확인하세요.
+3. 그래도 해결되지 않으면 [SUPPORT.md](https://github.com/cubrid-lab/cubrid-mcp-server/blob/main/SUPPORT.md)에서 질문하거나 버그를 신고할 곳을 확인하세요(이슈는 영어로 작성합니다).
+
+비밀번호, 연결 문자열, 공개해도 되지 않는 쿼리 결과는 절대 붙여 넣지 마세요. 취약점은 [SECURITY.md](https://github.com/cubrid-lab/cubrid-mcp-server/blob/main/SECURITY.md#reporting-a-vulnerability)에 적힌 방법으로 비공개로 신고하세요.
+
 ## 관련 프로젝트
 
 - [pycubrid](https://github.com/cubrid-lab/pycubrid) — 이 서버가 기반으로 하는 순수 Python DB-API 2.0 드라이버

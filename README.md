@@ -395,6 +395,14 @@ context releases the existing RLock. It verifies independent responses, session
 reuse and cursor cleanup. This is not a test of MCP stdio transport concurrency,
 connection pooling or per-request transaction isolation.
 
+## Getting Help
+
+1. If the Quick Start stops, look the message up in [If something fails](https://github.com/cubrid-lab/cubrid-mcp-server/blob/main/docs/quickstart.md#if-something-fails).
+2. For your own setup, start with [Troubleshooting](https://github.com/cubrid-lab/cubrid-mcp-server/blob/main/docs/TROUBLESHOOTING.md), which lists the error messages and what to do.
+3. Still stuck? [SUPPORT.md](https://github.com/cubrid-lab/cubrid-mcp-server/blob/main/SUPPORT.md) says where to ask a question or report a bug.
+
+Never paste passwords, connection strings or query results you would not publish. Report a vulnerability privately, as [SECURITY.md](https://github.com/cubrid-lab/cubrid-mcp-server/blob/main/SECURITY.md#reporting-a-vulnerability) describes.
+
 ## Related Projects
 
 - [pycubrid](https://github.com/cubrid-lab/pycubrid) — Pure-Python DB-API 2.0 driver this server is built on
