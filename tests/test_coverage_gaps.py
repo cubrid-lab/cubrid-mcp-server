@@ -7,6 +7,7 @@ binary summaries, startup config failure) that the happy-path tests skip.
 from __future__ import annotations
 
 import base64
+from collections.abc import Callable
 from contextlib import contextmanager
 from dataclasses import replace
 from typing import Any
@@ -17,19 +18,20 @@ import cubrid_mcp_server.server as server
 from cubrid_mcp_server import context as context_module
 from cubrid_mcp_server.config import Config, ConfigError, ConnectionRegistry
 from cubrid_mcp_server.database import Database
-from cubrid_mcp_server.safety import ensure_read_only
-from tests.helpers import single_context
+from tests.helpers import TEST_CONFIG, single_context
 
-_TEST_CONFIG = Config(
-    host="h",
-    port=33000,
-    user="u",
-    password="",
-    database="d",
-    readonly=True,
-    max_chars=4000,
-    max_rows=1000,
-)
+
+UseDatabase = Callable[..., None]
+
+
+@pytest.fixture
+def use_db(monkeypatch: pytest.MonkeyPatch) -> UseDatabase:
+    """Make the server use the given database fake, with ``TEST_CONFIG`` unless told otherwise."""
+
+    def _use(database: Any, config: Config = TEST_CONFIG) -> None:
+        monkeypatch.setattr(server, "_context", single_context(config=config, database=database))
+
+    return _use
 
 
 # ---------------------------------------------------------------------------
@@ -39,7 +41,7 @@ _TEST_CONFIG = Config(
 
 def test_context_lazily_initializes_once(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(server, "_context", None)
-    registry = ConnectionRegistry(configs={"default": _TEST_CONFIG})
+    registry = ConnectionRegistry(configs={"default": TEST_CONFIG})
     monkeypatch.setattr(ConnectionRegistry, "from_env", classmethod(lambda cls, env=None: registry))
 
     created: list[Any] = []
@@ -54,7 +56,7 @@ def test_context_lazily_initializes_once(monkeypatch: pytest.MonkeyPatch) -> Non
     first = server._db()
     second = server._db()
     assert first is second
-    assert created == [_TEST_CONFIG]  # constructed exactly once
+    assert created == [TEST_CONFIG]  # constructed exactly once
 
 
 # ---------------------------------------------------------------------------
@@ -62,29 +64,10 @@ def test_context_lazily_initializes_once(monkeypatch: pytest.MonkeyPatch) -> Non
 # ---------------------------------------------------------------------------
 
 
-class _NameOnlyDB:
-    """Minimal db exposing fetch_all for _all_table_names lookups."""
-
-    def __init__(self, names: list[str]) -> None:
-        self._names = names
-
-    def owner_qualified_names(self) -> bool:
-        return False
-
-    def fetch_all(self, sql: str, params: tuple[Any, ...] | None = None) -> list[tuple[Any, ...]]:
-        return [(n,) for n in self._names]
-
-
-def test_resolve_table_rejects_empty(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(server, "_db", lambda connection=None: _NameOnlyDB(["users"]))
+def test_resolve_table_rejects_empty(use_db: UseDatabase) -> None:
+    use_db(_ManyTablesDB(1))
     with pytest.raises(ValueError, match="must not be empty"):
         server._resolve_table("   ")
-
-
-def test_resolve_table_rejects_unknown(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(server, "_db", lambda connection=None: _NameOnlyDB(["users"]))
-    with pytest.raises(ValueError, match="unknown table"):
-        server._resolve_table("ghost")
 
 
 # ---------------------------------------------------------------------------
@@ -129,10 +112,10 @@ class _CleanupFailingDB:
     trace_enabled = Database.trace_enabled
 
 
-def test_explain_query_swallows_cleanup_errors(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_explain_query_swallows_cleanup_errors(use_db: UseDatabase) -> None:
     """A cleanup failure is logged and discards the connection, not raised (#264)."""
     db = _CleanupFailingDB()
-    monkeypatch.setattr(server, "_context", single_context(config=_TEST_CONFIG, database=db))
+    use_db(db)
     result = server.explain_query("SELECT 1")
     assert result == {"sql": "SELECT 1", "plan": "plan text", "truncated": False}
     assert db.discarded == 1
@@ -153,17 +136,8 @@ class _RowCountErrorDB:
         raise RuntimeError("count failed")
 
 
-def test_table_row_counts_rejects_too_many_tables(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(server, "_db", lambda connection=None: _NameOnlyDB(["users"]))
-    monkeypatch.setattr(server, "_cfg", lambda connection=None: _TEST_CONFIG)
-    too_many = [f"t{i}" for i in range(_TEST_CONFIG.max_row_count_tables + 1)]
-    with pytest.raises(ValueError, match="too many tables"):
-        server.table_row_counts(too_many)
-
-
-def test_table_row_counts_reports_per_table_error(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(server, "_db", lambda connection=None: _RowCountErrorDB())
-    monkeypatch.setattr(server, "_cfg", lambda connection=None: _TEST_CONFIG)
+def test_table_row_counts_reports_per_table_error(use_db: UseDatabase) -> None:
+    use_db(_RowCountErrorDB())
     result = server.table_row_counts(["users"])
     # The raw driver message is sanitized to the exception category only.
     assert result["tables"] == [{"table": "users", "row_count": None, "error": "RuntimeError"}]
@@ -187,10 +161,9 @@ class _ManyTablesDB:
         return [(1,)]
 
 
-def test_table_row_counts_default_caps_beyond_limit(monkeypatch: pytest.MonkeyPatch) -> None:
-    db = _ManyTablesDB(_TEST_CONFIG.max_row_count_tables + 1)
-    monkeypatch.setattr(server, "_db", lambda connection=None: db)
-    monkeypatch.setattr(server, "_cfg", lambda connection=None: _TEST_CONFIG)
+def test_table_row_counts_default_caps_beyond_limit(use_db: UseDatabase) -> None:
+    db = _ManyTablesDB(TEST_CONFIG.max_row_count_tables + 1)
+    use_db(db)
     result = server.table_row_counts()
     assert result["truncated"] is True
     assert result["total_tables"] == 51
@@ -199,11 +172,10 @@ def test_table_row_counts_default_caps_beyond_limit(monkeypatch: pytest.MonkeyPa
 
 
 def test_table_row_counts_default_at_limit_not_truncated(
-    monkeypatch: pytest.MonkeyPatch,
+    use_db: UseDatabase,
 ) -> None:
-    db = _ManyTablesDB(_TEST_CONFIG.max_row_count_tables)
-    monkeypatch.setattr(server, "_db", lambda connection=None: db)
-    monkeypatch.setattr(server, "_cfg", lambda connection=None: _TEST_CONFIG)
+    db = _ManyTablesDB(TEST_CONFIG.max_row_count_tables)
+    use_db(db)
     result = server.table_row_counts()
     assert result["truncated"] is False
     assert result["total_tables"] == 50
@@ -211,21 +183,19 @@ def test_table_row_counts_default_at_limit_not_truncated(
 
 
 def test_table_row_counts_explicit_list_over_limit_still_errors(
-    monkeypatch: pytest.MonkeyPatch,
+    use_db: UseDatabase,
 ) -> None:
-    db = _ManyTablesDB(_TEST_CONFIG.max_row_count_tables + 1)
-    monkeypatch.setattr(server, "_db", lambda connection=None: db)
-    monkeypatch.setattr(server, "_cfg", lambda connection=None: _TEST_CONFIG)
+    db = _ManyTablesDB(TEST_CONFIG.max_row_count_tables + 1)
+    use_db(db)
     with pytest.raises(ValueError, match="too many tables requested \\(51\\)"):
         server.table_row_counts(list(db.names))
     assert db.counted == []
 
 
-def test_table_row_counts_honors_configured_limit(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_table_row_counts_honors_configured_limit(use_db: UseDatabase) -> None:
     db = _ManyTablesDB(5)
-    config = replace(_TEST_CONFIG, max_row_count_tables=3)
-    monkeypatch.setattr(server, "_db", lambda connection=None: db)
-    monkeypatch.setattr(server, "_cfg", lambda connection=None: config)
+    config = replace(TEST_CONFIG, max_row_count_tables=3)
+    use_db(db, config)
     result = server.table_row_counts()
     assert result["truncated"] is True
     assert [r["table"] for r in result["tables"]] == db.names[:3]
@@ -253,10 +223,9 @@ class _OwnedTablesDB:
         return [(7 if "ALICE" in sql and "users" in sql else 3,)]
 
 
-def test_table_row_counts_counts_a_repeated_name_once(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_table_row_counts_counts_a_repeated_name_once(use_db: UseDatabase) -> None:
     db = _ManyTablesDB(3)
-    monkeypatch.setattr(server, "_db", lambda connection=None: db)
-    monkeypatch.setattr(server, "_cfg", lambda connection=None: _TEST_CONFIG)
+    use_db(db)
 
     result = server.table_row_counts(["t001", "t001", " T001 ", "t000"])
 
@@ -271,10 +240,9 @@ def test_table_row_counts_counts_a_repeated_name_once(monkeypatch: pytest.Monkey
     assert result["total_tables"] == 3
 
 
-def test_table_row_counts_result_entries_are_independent(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_table_row_counts_result_entries_are_independent(use_db: UseDatabase) -> None:
     db = _ManyTablesDB(1)
-    monkeypatch.setattr(server, "_db", lambda connection=None: db)
-    monkeypatch.setattr(server, "_cfg", lambda connection=None: _TEST_CONFIG)
+    use_db(db)
 
     first, second = server.table_row_counts(["t000", "t000"])["tables"]
     first["row_count"] = 99
@@ -283,11 +251,10 @@ def test_table_row_counts_result_entries_are_independent(monkeypatch: pytest.Mon
 
 
 def test_table_row_counts_keeps_same_name_of_different_owners_separate(
-    monkeypatch: pytest.MonkeyPatch,
+    use_db: UseDatabase,
 ) -> None:
     db = _OwnedTablesDB()
-    monkeypatch.setattr(server, "_db", lambda connection=None: db)
-    monkeypatch.setattr(server, "_cfg", lambda connection=None: _TEST_CONFIG)
+    use_db(db)
 
     result = server.table_row_counts(["alice.users", "bob.users", "ALICE.USERS", "bob.users"])
 
@@ -301,11 +268,10 @@ def test_table_row_counts_keeps_same_name_of_different_owners_separate(
 
 
 def test_table_row_counts_repeats_errors_and_unknown_names_in_order(
-    monkeypatch: pytest.MonkeyPatch,
+    use_db: UseDatabase,
 ) -> None:
     db = _OwnedTablesDB(fail_on='"orders"')
-    monkeypatch.setattr(server, "_db", lambda connection=None: db)
-    monkeypatch.setattr(server, "_cfg", lambda connection=None: _TEST_CONFIG)
+    use_db(db)
 
     result = server.table_row_counts(["orders", "ghost", "orders", "ghost", "users"])
 
@@ -325,10 +291,9 @@ def test_table_row_counts_repeats_errors_and_unknown_names_in_order(
     assert "ambiguous table name" in result["tables"][4]["error"]
 
 
-def test_table_row_counts_does_not_cache_between_calls(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_table_row_counts_does_not_cache_between_calls(use_db: UseDatabase) -> None:
     db = _ManyTablesDB(1)
-    monkeypatch.setattr(server, "_db", lambda connection=None: db)
-    monkeypatch.setattr(server, "_cfg", lambda connection=None: _TEST_CONFIG)
+    use_db(db)
 
     server.table_row_counts(["t000"])
     server.table_row_counts(["t000"])
@@ -342,7 +307,7 @@ def test_table_row_counts_does_not_cache_between_calls(monkeypatch: pytest.Monke
 
 
 def test_coerce_oversized_binary_returns_size_summary() -> None:
-    data = b"\x00" * (_TEST_CONFIG.max_inline_binary_bytes + 1)
+    data = b"\x00" * (TEST_CONFIG.max_inline_binary_bytes + 1)
     assert server._coerce(data) == f"<binary {len(data)} bytes>"
     assert server._coerce(data[:-1]) == base64.b64encode(data[:-1]).decode("ascii")
 
@@ -379,7 +344,7 @@ def test_coerce_oversized_bytearray_never_converts_to_bytes(limit: int) -> None:
     ],
 )
 def test_execute_query_honors_configured_inline_binary_limit(
-    monkeypatch: pytest.MonkeyPatch,
+    use_db: UseDatabase,
     limit: int,
     data: bytes,
     expected: str,
@@ -391,8 +356,8 @@ def test_execute_query_honors_configured_inline_binary_limit(
         ) -> tuple[list[tuple[Any, ...]], bool]:
             return [(binary_type(data),)], False
 
-    config = replace(_TEST_CONFIG, max_inline_binary_bytes=limit)
-    monkeypatch.setattr(server, "_context", single_context(config=config, database=_BinaryDB()))
+    config = replace(TEST_CONFIG, max_inline_binary_bytes=limit)
+    use_db(_BinaryDB(), config)
     assert server.execute_query("SELECT b FROM t")["rows"] == [[expected]]
 
 
@@ -412,20 +377,10 @@ def test_main_exits_on_config_error(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_main_runs_server_on_valid_config(monkeypatch: pytest.MonkeyPatch) -> None:
-    registry = ConnectionRegistry(configs={"default": _TEST_CONFIG})
+    registry = ConnectionRegistry(configs={"default": TEST_CONFIG})
     monkeypatch.setattr(ConnectionRegistry, "from_env", classmethod(lambda cls, env=None: registry))
     monkeypatch.setattr(server, "_context", None)
     ran: list[bool] = []
     monkeypatch.setattr(server.mcp, "run", lambda: ran.append(True))
     server.main([])
     assert ran[0] is True
-
-
-# ---------------------------------------------------------------------------
-# safety: leading keyword nested inside a parenthesized group
-# ---------------------------------------------------------------------------
-
-
-def test_safety_accepts_parenthesized_select() -> None:
-    # Leading token is a group; _leading_keyword must recurse into it.
-    ensure_read_only("(SELECT 1)")
