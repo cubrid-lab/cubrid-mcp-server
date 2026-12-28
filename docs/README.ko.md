@@ -333,7 +333,7 @@ MCP stdio 전송의 동시성, 커넥션 풀 또는 요청별 트랜잭션 격�
 
 ## 도움 받기
 
-1. 빠른 시작이 중간에 멈췄다면 [문제가 생기면](ko/quickstart.md#문제가-생기면)에서 메시지를 찾아보세요.
+1. 빠른 시작이 중간에 멈췄다면 [문제가 생기면](ko/quickstart.md#if-something-fails)에서 메시지를 찾아보세요.
 2. 직접 구성한 환경이라면 오류 메시지와 해결 방법을 모아 둔 [문제 해결](ko/TROUBLESHOOTING.md)부터 확인하세요.
 3. 그래도 해결되지 않으면 [SUPPORT.md](https://github.com/cubrid-lab/cubrid-mcp-server/blob/main/SUPPORT.md)에서 질문하거나 버그를 신고할 곳을 확인하세요(이슈는 영어로 작성합니다).
 

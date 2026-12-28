@@ -3,7 +3,7 @@
 ## Before you ask
 
 - [Troubleshooting](docs/TROUBLESHOOTING.md) lists the error messages of the server and the MCP client, and what to do about each one. In Korean: [문제 해결](docs/ko/TROUBLESHOOTING.md).
-- [If something fails](docs/quickstart.md#if-something-fails) covers the steps of the Quick Start. In Korean: [문제가 생기면](docs/ko/quickstart.md#문제가-생기면).
+- [If something fails](docs/quickstart.md#if-something-fails) covers the steps of the Quick Start. In Korean: [문제가 생기면](docs/ko/quickstart.md#if-something-fails).
 - The [documentation site](https://cubrid-lab.github.io/cubrid-mcp-server/) has the tool reference, the configuration and the security model.
 
 ## What to leave out
