@@ -67,7 +67,7 @@ CUBRID나 MCP가 처음이라면 [빠른 시작 가이드](ko/quickstart.md)를 
 | `inspect_schema` | (없음) | 읽기 전용 도구들로 전체 스키마 개요 작성 |
 | `find_index_candidates` | `table` | 테이블의 인덱스 커버리지 검토 |
 | `optimize_query` | `sql` | 실행계획 분석 및 인덱스 제안 |
-| `migrate_from_mysql` | `sql` | MySQL 구문 변환 |
+| `migrate_from_mysql` | `sql` | **지원 중단 예정**, 이후 릴리스에서 제거됩니다. 대신 `write_cubrid_sql`에 원하는 동작을 설명하세요. MySQL 구문 변환 |
 | `explore_unknown_db` | (없음) | 처음 보는 DB 체계적 탐색 |
 | `safe_data_analysis` | `question` | 읽기 전용 데이터 분석 |
 | `write_cubrid_sql` | `natural_language` | 자연어 → CUBRID SQL 생성 |

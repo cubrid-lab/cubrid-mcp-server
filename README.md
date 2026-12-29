@@ -76,7 +76,7 @@ the underlying tools (`execute_query`/`explain_query` via `safety.py`).
 | `inspect_schema` | _(none)_ | Build a high-level overview of the whole schema from the read-only tools |
 | `find_index_candidates` | `table` | Review a table's index coverage for potential review areas |
 | `optimize_query` | `sql` | Analyze the execution plan and suggest CUBRID-specific optimizations |
-| `migrate_from_mysql` | `sql` | Convert MySQL query syntax to valid CUBRID SQL |
+| `migrate_from_mysql` | `sql` | **Deprecated**, will be removed in a later release: use `write_cubrid_sql` and describe what the statement should do. Converts MySQL query syntax to CUBRID SQL |
 | `explore_unknown_db` | _(none)_ | Systematically explore an unfamiliar database |
 | `safe_data_analysis` | `question` | Answer data questions using read-only queries |
 | `write_cubrid_sql` | `natural_language` | Generate valid CUBRID SQL from natural language |

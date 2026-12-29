@@ -24,7 +24,7 @@
 ## Resources and prompts
 
 - Resources: `cubrid://agent-guide` and `cubrid://guide/{sql-dialect,types,performance,collections}` (`text/markdown`), plus `cubrid://schema` and `cubrid://schema/{table}` (`application/json`, default connection only).
-- Prompts: `summarize_table`, `explain_query`, `inspect_schema`, `find_index_candidates`, `optimize_query`, `migrate_from_mysql`, `explore_unknown_db`, `safe_data_analysis`, `write_cubrid_sql`.
+- Prompts: `summarize_table`, `explain_query`, `inspect_schema`, `find_index_candidates`, `optimize_query`, `migrate_from_mysql` (deprecated, use `write_cubrid_sql`), `explore_unknown_db`, `safe_data_analysis`, `write_cubrid_sql`.
 
 ## Docs
 
