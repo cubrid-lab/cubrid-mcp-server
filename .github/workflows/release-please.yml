@@ -86,7 +86,10 @@ jobs:
           version=$(python -c 'import json; print(json.load(open(".release-please-manifest.json"))["."])')
           python /tmp/compose-release.py --base-changelog /tmp/base-changelog.md --generated-changelog RELEASE_CHANGELOG.md --version "$version"
           python -m pip install build twine packaging
-          make release-check VERSION="$version"
+          # Not release-check: a fresh candidate is never curated yet, and stopping here
+          # would keep the composed draft off the release PR. ci-gate and publish.yml
+          # still refuse uncurated notes.
+          make release-draft-check VERSION="$version"
           rm -rf dist build ./*.egg-info
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
@@ -101,4 +104,24 @@ jobs:
             if [ "$count" != 0 ]; then echo '::error::Review freeze applied; refusing push'; exit 1; fi
             auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
             git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" push origin "HEAD:refs/heads/$branch"
+          fi
+      - name: Report notes that still need curation
+        if: steps.release.outputs.pr != ''
+        run: |
+          set -euo pipefail
+          version=$(python -c 'import json; print(json.load(open(".release-please-manifest.json"))["."])')
+          if python scripts/check_release_note_quality.py --version "$version" > /tmp/note-quality.txt 2>&1; then
+            cat /tmp/note-quality.txt
+          else
+            cat /tmp/note-quality.txt
+            echo "::warning::The v$version release notes still need curation; the release PR cannot be merged until then. See RELEASING.md."
+            {
+              echo "## The v$version release notes still need curation"
+              echo
+              echo 'The composed draft is on the release PR. It cannot be merged until these are fixed (approve its waiting CI run to see `ci-gate`):'
+              echo
+              echo '```'
+              cat /tmp/note-quality.txt
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
           fi

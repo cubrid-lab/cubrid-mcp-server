@@ -3,7 +3,10 @@
 from __future__ import annotations
 
 import importlib.util
+import subprocess
 from pathlib import Path
+
+import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 SPEC = importlib.util.spec_from_file_location(
@@ -225,3 +228,65 @@ def test_one_pr_may_appear_in_two_sections_and_in_several_upgrade_steps() -> Non
         f"### Upgrade notes\n\n{steps}\n\n### Security\n\n- Redact it {EVIDENCE}\n\n### Added",
     )
     assert MODULE.violations(body) == []
+
+
+def _commit(repo: Path, version: str, changelog: str) -> None:
+    (repo / "cubrid_mcp_server").mkdir(exist_ok=True)
+    (repo / MODULE.VERSION_FILE).write_text(f'__version__ = "{version}"\n', encoding="utf-8")
+    (repo / "CHANGELOG.md").write_text(changelog, encoding="utf-8")
+    git = ["git", "-c", "user.name=t", "-c", "user.email=t@example.com"]
+    subprocess.run([*git, "add", "-A"], cwd=repo, check=True)
+    subprocess.run([*git, "commit", "-qm", version, "--no-gpg-sign"], cwd=repo, check=True)
+
+
+@pytest.fixture
+def repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
+    monkeypatch.chdir(tmp_path)
+    _commit(tmp_path, "0.8.1", "## [Unreleased]\n\n## [0.8.1] - 2026-12-07\n\nOld\n")
+    return tmp_path
+
+
+def _candidate(body: str) -> str:
+    return f"## [Unreleased]\n\n## [0.8.2] - 2026-12-30\n{body}\n## [0.8.1] - 2026-12-07\n\nOld\n"
+
+
+CHANGED = ["--version-changed-since", "HEAD^1"]
+
+
+def test_an_ordinary_change_is_not_a_candidate(repo: Path) -> None:
+    # Uncurated Unreleased text is fine as long as the version stays the same.
+    _commit(repo, "0.8.1", "## [Unreleased]\n\n### Fixed\n\n* raw\n")
+    assert MODULE.main(CHANGED) == 0
+
+
+def test_a_version_change_needs_curated_notes(
+    repo: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _commit(repo, "0.8.2", _candidate(GOOD.replace("- **Setup** —", "* **setup:**")))
+    assert MODULE.main(CHANGED) == 1
+    assert "v0.8.2: uncurated generated bullet in Documentation" in capsys.readouterr().err
+
+
+def test_a_version_change_without_a_changelog_section_fails(
+    repo: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _commit(repo, "0.8.2", "## [Unreleased]\n")
+    assert MODULE.main(CHANGED) == 1
+    assert "release [0.8.2] not found" in capsys.readouterr().err
+
+
+def test_a_version_change_with_curated_notes_passes(repo: Path) -> None:
+    _commit(repo, "0.8.2", _candidate(GOOD))
+    assert MODULE.main(CHANGED) == 0
+
+
+def test_an_unreadable_base_fails_instead_of_skipping_the_check(
+    repo: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # The only commit of a clone without history has no first parent.
+    assert MODULE.main(CHANGED) == 1
+    assert "HEAD^1 is not a commit" in capsys.readouterr().err
+    (repo / MODULE.VERSION_FILE).write_text("", encoding="utf-8")
+    assert MODULE.main(["--version-changed-since", "HEAD"]) == 1
+    assert "no __version__" in capsys.readouterr().err

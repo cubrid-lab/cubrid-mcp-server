@@ -233,6 +233,9 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The first parent (a PR's base) tells whether __version__ changes.
+          fetch-depth: 2
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
@@ -250,6 +253,10 @@ jobs:
           uv pip freeze --system
       - name: Lint CHANGELOG.md
         run: python scripts/lint_changelog.py
+      # A change of __version__ is a release PR (or its merge): its notes must be
+      # curated before it can merge. Any other change passes without a check.
+      - name: Check the notes of a release candidate
+        run: python scripts/check_release_note_quality.py --version-changed-since HEAD^1
 
   ci-gate:
     # Single required status check that aggregates every CI job so branch

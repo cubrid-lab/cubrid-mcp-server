@@ -509,7 +509,7 @@ def test_release_please_composes_checked_notes_before_push() -> None:
     runs = "\n".join(s.get("run", "") for s in steps(PREPARE["jobs"]["prepare"]))
     assert (
         runs.index("/tmp/compose-release.py --base-changelog")
-        < runs.index("make release-check")
+        < runs.index("make release-draft-check")
         < runs.index('push origin "HEAD:refs/heads/$branch"')
     )
     assert runs.count("git rev-parse FETCH_HEAD") >= 3
@@ -517,8 +517,42 @@ def test_release_please_composes_checked_notes_before_push() -> None:
     assert "scripts/reconcile_release_labels.py" in runs
 
 
-# The freeze and compose/push steps of release-please.yml are shared verbatim by
-# pycubrid, sqlalchemy-cubrid and cubrid-mcp-server, and so are these tests (#801).
+def test_uncurated_notes_reach_the_release_pr_but_cannot_be_merged_or_published() -> None:
+    # Every fresh candidate is uncurated. Preparation therefore pushes the draft and
+    # only reports what is left; the editorial gate sits where it can stop a release.
+    prepare = steps(PREPARE["jobs"]["prepare"])
+    names = [s.get("name") for s in prepare]
+    compose = names.index("Compose and validate reviewed release notes")
+    report = prepare[names.index("Report notes that still need curation")]
+    assert names.index(report["name"]) == compose + 1
+    assert "make release-check" not in prepare[compose]["run"]
+    assert 'if python scripts/check_release_note_quality.py --version "$version"' in report["run"]
+    assert "::warning::" in report["run"] and "GITHUB_STEP_SUMMARY" in report["run"]
+
+    # Before the merge: a job that ci-gate, the required check, always needs.
+    lint = load("ci.yml")["jobs"]["changelog-lint"]
+    assert "if" not in lint
+    (checkout,) = checkouts(lint)
+    assert checkout["fetch-depth"] == 2
+    (gate,) = [s for s in steps(lint) if "check_release_note_quality" in s.get("run", "")]
+    assert gate["run"] == (
+        "python scripts/check_release_note_quality.py --version-changed-since HEAD^1"
+    )
+    assert "if" not in gate and "continue-on-error" not in gate
+
+    # Before publishing: the full gate, which adds the editorial check to the draft one.
+    assert any(
+        s.get("run") == 'make release-check VERSION="$VERSION"'
+        for s in steps(RELEASE["jobs"]["consistency"])
+    )
+    makefile = (ROOT / "Makefile").read_text(encoding="utf-8")
+    full = makefile[makefile.index("\nrelease-check: release-draft-check ") :]
+    assert 'scripts/check_release_note_quality.py --version "$(VERSION)"' in full
+
+
+# The freeze step of release-please.yml is shared verbatim by pycubrid, sqlalchemy-cubrid
+# and cubrid-mcp-server (#801). The compose steps have the same core but differ in their checks:
+# this repository runs `make release-draft-check`.
 REVIEW_COUNT = (
     "count=$(gh pr list --state open --base main --limit 100"
     " --label 'autorelease: review' --json number --jq 'length')"
@@ -638,7 +672,8 @@ def test_release_please_rewrites_generated_references_in_the_pr_body() -> None:
 
 
 # cubrid-mcp-server only (#254): the preparation job keeps pycubrid's step order,
-# with the unconditional reconcile before the review freeze.
+# with the unconditional reconcile before the review freeze. The last step reports
+# this repository's editorial gate, which pycubrid does not have.
 def test_prepare_step_order_matches_pycubrid() -> None:
     prepare = steps(PREPARE["jobs"]["prepare"])
     kinds = [str(s.get("uses", "")).split("@")[0] or s["name"] for s in prepare]
@@ -650,11 +685,13 @@ def test_prepare_step_order_matches_pycubrid() -> None:
         "googleapis/release-please-action",
         "Rewrite generated references in the release PR body",
         "Compose and validate reviewed release notes",
+        "Report notes that still need curation",
     ]
     assert prepare[3]["id"] == "freeze" and "if" not in prepare[3]
     assert prepare[4]["if"] == "steps.freeze.outputs.frozen == 'false'"
     assert prepare[5]["if"] == "steps.release.outputs.pr != ''"
     assert prepare[6]["if"] == "steps.release.outputs.pr != ''"
+    assert prepare[7]["if"] == "steps.release.outputs.pr != ''"
     assert prepare[4]["uses"] == (
         "googleapis/release-please-action@27f1e904f8f8f51ba798e71484ab92895a74d0dc"
     )

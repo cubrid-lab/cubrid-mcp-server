@@ -60,7 +60,8 @@ jobs call these targets); `make help` lists them by group.
   (service `cubrid`, `demodb` on `127.0.0.1:$CUBRID_TEST_PORT`) for manual work; `docker-down` keeps
   the data volume, `docker-clean` deletes it. `make integration` never touches that project.
 - `make agent-eval-check` — re-grade the opt-in agent evaluation fixtures in [`agent-evals/`](agent-evals/README.md) (offline; no model, no database)
-- `make release-check VERSION=x.y.z` — read-only release consistency gate (run by `release-please.yml` and `publish.yml`)
+- `make release-check VERSION=x.y.z` — read-only release consistency gate (run by `publish.yml`);
+  `make release-draft-check` is the same without the editorial note gate (run by `release-please.yml`)
 
 ## Release Process
 
@@ -68,7 +69,7 @@ Version is single-sourced from `cubrid_mcp_server/__init__.py` → `__version__ 
 (`pyproject.toml` reads it dynamically; `.mcpb/server.json` mirrors it for the MCP Registry).
 Merging a reviewed release PR is the only normal way to release: `release-please.yml`
 opens it (curated + Conventional Commit dated CHANGELOG section + `__version__` and
-`.mcpb/server.json` bump, checked by `make release-check VERSION=x.y.z`), and after the
+`.mcpb/server.json` bump, checked by `make release-draft-check VERSION=x.y.z`), and after the
 squash-merge `publish.yml` detects the version change and runs consistency → full matrix →
 build → candidate verification (the cookbook smoke test in candidate mode on the built
 wheel; `publish-production` needs it) → tag/Release/PyPI → cookbook verification (the cookbook smoke
