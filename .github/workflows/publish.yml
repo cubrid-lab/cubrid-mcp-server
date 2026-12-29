@@ -281,7 +281,7 @@ jobs:
     if: needs.build.result == 'success'
     permissions:
       contents: read # all the called workflow needs
-    uses: cubrid-lab/cubrid-cookbook-python/.github/workflows/smoke-test.yml@59ff896e7c64e9edf8f800f840c9e32dd004c397 # main
+    uses: cubrid-lab/cubrid-cookbook-python/.github/workflows/smoke-test.yml@dec44e2b638ac246cdaa94b8eee75fc5690bfe5b # main
     with:
       package: cubrid-mcp-server
       version: ${{ needs.detect.outputs.version }}
@@ -545,7 +545,7 @@ jobs:
       (needs.publish-production.result == 'success' || needs.detect.outputs.mode == 'verify-only')
     permissions:
       contents: read # all the called workflow needs
-    uses: cubrid-lab/cubrid-cookbook-python/.github/workflows/smoke-test.yml@59ff896e7c64e9edf8f800f840c9e32dd004c397 # main
+    uses: cubrid-lab/cubrid-cookbook-python/.github/workflows/smoke-test.yml@dec44e2b638ac246cdaa94b8eee75fc5690bfe5b # main
     with:
       package: cubrid-mcp-server
       version: ${{ needs.detect.outputs.version }}
