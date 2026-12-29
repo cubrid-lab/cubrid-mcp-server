@@ -919,6 +919,24 @@ async def test_get_inspect_schema_prompt_takes_no_args() -> None:
     assert "all_table_names" in result.messages[0].content.text
 
 
+async def test_mysql_prompt_is_announced_as_deprecated_and_still_works() -> None:
+    # The server supports CUBRID SQL only, so this prompt will go away (#555).
+    # Clients that use its name get a notice first: in the prompt list, where a
+    # person picks a prompt, and in the text that the model receives.
+    async with Client(server.mcp) as client:
+        prompts = {p.name: p for p in await client.list_prompts()}
+        result = await client.get_prompt("migrate_from_mysql", {"sql": "SELECT 1"})
+    description = prompts["migrate_from_mysql"].description or ""
+    text = result.messages[0].content.text
+    for notice in (description, text):
+        assert "deprecated" in notice.lower()
+        assert "`write_cubrid_sql`" in notice
+    assert "```\nSELECT 1\n```" in text
+    assert "write_cubrid_sql" in prompts
+    others = [p.name for p in prompts.values() if "deprecated" in (p.description or "").lower()]
+    assert others == ["migrate_from_mysql"]
+
+
 async def test_summarize_table_prompt_arg_is_required() -> None:
     async with Client(server.mcp) as client:
         prompts = await client.list_prompts()
