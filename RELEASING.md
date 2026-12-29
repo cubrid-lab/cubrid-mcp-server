@@ -102,8 +102,15 @@ lines, only right after the commit link, never inside code blocks.
 `RELEASE_CHANGELOG.md` keeps the raw generator output; `CHANGELOG.md`, the
 publication source, has the rewritten form.
 Unknown format or heading, candidate mismatch, invalid date, or stale main fail
-closed. The composed candidate passes `make release-check VERSION=X.Y.Z`
-(including both `.mcpb/server.json` versions) before it is pushed.
+closed. The composed candidate passes `make release-draft-check VERSION=X.Y.Z`
+(including both `.mcpb/server.json` versions) before it is pushed. That is
+`make release-check` without the editorial gate
+(`scripts/check_release_note_quality.py`): a fresh candidate is never curated yet,
+and its draft has to reach the release PR to be curated. The run's last step lists
+what is still to be curated as a warning and in the run summary, and stays green.
+The gate itself blocks later: `ci-gate` fails on a PR that changes `__version__`
+until its notes pass, and `publish.yml` runs the full `make release-check` before
+it builds anything.
 Main is checked before generation, composition and push.
 
 ### 2. Freeze, review and validate the release PR

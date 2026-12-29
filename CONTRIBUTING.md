@@ -372,7 +372,7 @@ If the same PR also edits `pyproject.toml`, `lowest-direct` and the endpoint lan
 are added by that row, not by the workflow edit.
 
 A PR takes the union of the rows its files match. `changelog-lint` runs on every
-PR. The final `ci-gate` job is the one required check: it fails unless
+PR; on a release PR (one that changes `__version__`) it also requires curated notes. The final `ci-gate` job is the one required check: it fails unless
 `classify` and `changelog-lint` succeeded and every lane that `classify`
 selected succeeded. A failed, cancelled or unexpectedly skipped lane, or a
 failed classification, fails the gate; a lane may be skipped only when the

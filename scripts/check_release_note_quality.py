@@ -3,6 +3,10 @@
 
 Older published versions remain untouched: release history requires its own
 version-scoped review and safeguarded body-only synchronization.
+
+With ``--version-changed-since REV`` (CI), the candidate is the version that the
+working tree sets in ``__version__`` when it differs from REV; without a version
+change there is no candidate and nothing to check.
 """
 
 from __future__ import annotations
@@ -15,7 +19,9 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from extract_release_notes import COMPARE_LINK, full_changelog_link  # noqa: E402
+from release_detect import parse_version, read_at, resolve_commit  # noqa: E402
 
+VERSION_FILE = "cubrid_mcp_server/__init__.py"
 HEAD = re.compile(r"^## \[([^\]]+)\][^\n]*$", re.MULTILINE)
 SECTION = re.compile(r"^### (.+)$", re.MULTILINE)
 BULLET = re.compile(r"^[-*] ", re.MULTILINE)
@@ -142,11 +148,37 @@ def violations(body: str, footer: str = "") -> list[str]:
     return errors
 
 
+def changed_version(rev: str) -> str:
+    """Return the working tree's version if it differs from REV's, else ""."""
+    if not resolve_commit(rev):
+        raise ValueError(f"{rev} is not a commit in this clone")
+    current = parse_version(Path(VERSION_FILE).read_text(encoding="utf-8"))
+    previous = parse_version(read_at(rev, VERSION_FILE))
+    if not current or not previous:
+        raise ValueError(f"no __version__ in {VERSION_FILE}, here or at {rev}")
+    return "" if current == previous else current
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--version", required=True, help="exact X.Y.Z candidate")
+    candidate = parser.add_mutually_exclusive_group(required=True)
+    candidate.add_argument("--version", help="exact X.Y.Z candidate")
+    candidate.add_argument(
+        "--version-changed-since",
+        metavar="REV",
+        help="check the version in __version__, only if it differs from the one at REV",
+    )
     parser.add_argument("--changelog", default="CHANGELOG.md")
     args = parser.parse_args(argv)
+    if args.version is None:
+        try:
+            args.version = changed_version(args.version_changed_since)
+        except (OSError, ValueError) as exc:
+            print(f"ERROR: {exc}", file=sys.stderr)
+            return 1
+        if not args.version:
+            print(f"No release candidate: __version__ is as at {args.version_changed_since}")
+            return 0
     if not re.fullmatch(r"\d+\.\d+\.\d+", args.version):
         parser.error("--version must be X.Y.Z")
     version = tuple(int(v) for v in args.version.split("."))

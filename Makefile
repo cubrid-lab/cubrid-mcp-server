@@ -1,4 +1,4 @@
-.PHONY: help install doctor lint format-check format typecheck check test verify integration integration-local docker-up docker-down docker-clean agent-eval-check clean release-check
+.PHONY: help install doctor lint format-check format typecheck check test verify integration integration-local docker-up docker-down docker-clean agent-eval-check clean release-draft-check release-check
 
 # Every tool runs through the selected interpreter, so an activated virtualenv is
 # honored even when PATH lists another one. Override any of them on the command line,
@@ -110,17 +110,19 @@ clean: ## Remove generated build, cache and coverage artifacts
 
 ##@ Release
 
-release-check: ## Read-only release consistency gate (run by release-please.yml and publish.yml). Usage: make release-check VERSION=x.y.z
-	@if [ -z "$(VERSION)" ]; then echo "Usage: make release-check VERSION=x.y.z"; exit 1; fi
+release-draft-check: ## release-check without the editorial gate, for notes nobody curated yet (run by release-please.yml). Usage: make release-draft-check VERSION=x.y.z
+	@if [ -z "$(VERSION)" ]; then echo "Usage: make $(or $(MAKECMDGOALS),$@) VERSION=x.y.z"; exit 1; fi
 	@ACTUAL=$$($(PYTHON) -c 'import ast, pathlib; tree = ast.parse(pathlib.Path("$(SRC)/__init__.py").read_text()); print(next(n.value.value for n in ast.walk(tree) if isinstance(n, ast.Assign) for t in n.targets if isinstance(t, ast.Name) and t.id == "__version__"))') || exit 1; \
 		if [ "$$ACTUAL" != "$(VERSION)" ]; then echo "ERROR: $(SRC).__version__ is $$ACTUAL, expected $(VERSION)"; exit 1; fi; \
 		echo "OK: $(SRC).__version__ == $(VERSION)"
 	@$(PYTHON) -c 'import json, sys; d = json.load(open(".mcpb/server.json")); found = {d["version"]} | {p["version"] for p in d["packages"]}; sys.exit(0) if found == {"$(VERSION)"} else sys.exit("ERROR: .mcpb/server.json versions %s, expected $(VERSION)" % sorted(found))' && \
 		echo "OK: .mcpb/server.json versions == $(VERSION)"
 	$(PYTHON) scripts/lint_changelog.py
-	$(PYTHON) scripts/check_release_note_quality.py --version "$(VERSION)"
 	$(PYTHON) scripts/extract_release_notes.py v$(VERSION)
 	rm -f RELEASE_NOTES.md
 	rm -rf dist
 	$(PYTHON) -m build
 	$(PYTHON) -m twine check dist/*
+
+release-check: release-draft-check ## Full read-only release consistency gate, editorial gate included (run by publish.yml). Usage: make release-check VERSION=x.y.z
+	$(PYTHON) scripts/check_release_note_quality.py --version "$(VERSION)"

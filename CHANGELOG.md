@@ -32,6 +32,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Retired release tools removed:** the offline release preparer that Release Please replaced (#254) and the footer-only Release editor, a workflow with write access that ran on push. The guarded single-Release repair script stays. [#696](https://github.com/cubrid-lab/cubrid-mcp-server/pull/696) by @yeongseon.
 - **Release-note length and credit gate (#661):** `make release-check` now rejects a candidate whose introduction exceeds 300 visible characters, whose entry exceeds 350 or whose published body, with its compare link, exceeds 6,000. Every entry needs a linked local PR, every entry outside `Upgrade notes` needs an inline byline, and detached contributor lists are refused. Link destinations are not counted, and 0.8.0 and older are not checked.
 - **Repeated release notes are refused (#564):** `make release-check` now fails when two entries under one heading credit the same PR, so a curated and a reworded entry are not both published. `Upgrade notes` may still list several steps for one PR. [#703](https://github.com/cubrid-lab/cubrid-mcp-server/pull/703) by @yeongseon.
+- **Release drafts reach the release PR (#564):** Prepare release no longer fails on every push while a candidate's notes are not curated yet. It adds the draft to the release PR and warns about what is left, and `ci-gate` refuses to merge the PR until the notes are curated.
 
 ### Tests
 
