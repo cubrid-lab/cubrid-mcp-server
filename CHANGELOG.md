@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-29
+
 ### Added
 
 - Name the connection in every audit record, so a log line shows which database a statement ran on. [#694](https://github.com/cubrid-lab/cubrid-mcp-server/pull/694) by @yeongseon.
@@ -21,12 +23,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Audit logging no longer scans SQL rejected for its length (#603)** — `execute_query`, `execute_write` and `explain_query` audited a request before the `CUBRID_MCP_MAX_SQL_LENGTH` check, and the error record then ran the SQL lexer over the whole oversized text twice (category and table names). A rejection for length now emits the same single `error` record with `error_type: ValueError` and the numeric `sql_length`, but `category` is `null` and `identifiers` is empty, and the text is not scanned. The client message, the per-connection limit, `explain_query` measuring the cleaned statement and every other audit field are unchanged.
 - Record the table an `INSERT INTO` or `UPDATE` writes to in the audit log's `identifiers`. A double-quoted target is left out, because it can be a string literal (`ansi_quotes=no`). A table name that can't be read in full is now dropped, after `FROM` and `JOIN` too, instead of being cut short or replaced by the next word. [#678](https://github.com/cubrid-lab/cubrid-mcp-server/pull/678) by @noahkhomer18.
 
+* **audit:** do not scan SQL rejected for its length ([#670](https://github.com/cubrid-lab/cubrid-mcp-server/issues/670)) ([dad5e18](https://github.com/cubrid-lab/cubrid-mcp-server/commit/dad5e18fd40a13c42d436b32180bffbc311ad8b3))
+
 ### Documentation
 
 - **Skipped versions explained:** the changelog now says that 0.2.0 was never released and that 0.4.0 is the first version on PyPI. [#697](https://github.com/cubrid-lab/cubrid-mcp-server/pull/697) by @yeongseon.
 - **One path to get help (#481)** — the README, in English and Korean, has a Getting Help section that leads to the Quick Start's failure table, Troubleshooting and `SUPPORT.md`. `SUPPORT.md` now starts with those pages, has a route for questions and says what to leave out of a public issue. [#693](https://github.com/cubrid-lab/cubrid-mcp-server/pull/693) by @yeongseon.
 - **Tool-choice guide no longer promises that its tools only read** — the "Which tool to use first" paragraph in `docs/TOOLS.md` and `docs/ko/TOOLS.md` said every listed tool only reads from the database. It now says the tools are intended for reads, that a least-privilege, read-only database account is the primary control and that the SQL keyword check is a guardrail, not a security boundary. It also notes that a `SELECT`-only grant does not stop `INCR`, `DECR` or serial advances, which the server rejects, and links to the Security Model as the rest of the reference already does. Documentation only; tools and checks are unchanged. Follow-up to [#649](https://github.com/cubrid-lab/cubrid-mcp-server/pull/649).
 - **Optional locked contributor setup with uv (#672):** a committed `uv.lock`, written with uv 0.12.17 (the version CI pins), lets contributors on Linux and macOS install the same development tool versions. `CONTRIBUTING.md` says how to install from it, check it and refresh it. The pip and Windows setups, CI and the published package are unchanged.
+
+* condense v0.8.1 release notes ([#660](https://github.com/cubrid-lab/cubrid-mcp-server/issues/660)) ([b2f1ed2](https://github.com/cubrid-lab/cubrid-mcp-server/commit/b2f1ed2c6ecf047c4d6cb0525a2db69bd5dec7fb))
+
+* link the organization PR review standard ([#657](https://github.com/cubrid-lab/cubrid-mcp-server/issues/657)) ([3c0dc3b](https://github.com/cubrid-lab/cubrid-mcp-server/commit/3c0dc3bbd03cdfc06639106fda3023e1d27115aa))
+
+* normalize release notes for v0.1.0, v0.2.1, v0.3.0, v0.3.1, v0.4.0 ([#663](https://github.com/cubrid-lab/cubrid-mcp-server/issues/663)) ([8ade03e](https://github.com/cubrid-lab/cubrid-mcp-server/commit/8ade03edc09f39009f7ac0814ae112c3d4eb7845))
+
+* normalize release notes for v0.5.0 ([#664](https://github.com/cubrid-lab/cubrid-mcp-server/issues/664)) ([6c16114](https://github.com/cubrid-lab/cubrid-mcp-server/commit/6c16114170e5083a2e63305287d62e935a935668))
+
+* normalize release notes for v0.5.1, v0.5.2 ([#665](https://github.com/cubrid-lab/cubrid-mcp-server/issues/665)) ([546aa82](https://github.com/cubrid-lab/cubrid-mcp-server/commit/546aa82c7e818c0fbc6d64e02f8c680106c48186))
+
+* normalize release notes for v0.5.4, v0.5.5, v0.5.6 ([#666](https://github.com/cubrid-lab/cubrid-mcp-server/issues/666)) ([fab3ebc](https://github.com/cubrid-lab/cubrid-mcp-server/commit/fab3ebc942b9a1d8050a7149b8b1e1e1cda300a0))
+
+* normalize release notes for v0.6.0, v0.7.0 ([#667](https://github.com/cubrid-lab/cubrid-mcp-server/issues/667)) ([5551399](https://github.com/cubrid-lab/cubrid-mcp-server/commit/5551399ace83533d167ff1c700b959492dc5bbc2))
+
+* normalize v0.8.0 release notes ([#662](https://github.com/cubrid-lab/cubrid-mcp-server/issues/662)) ([9eb2aef](https://github.com/cubrid-lab/cubrid-mcp-server/commit/9eb2aefe14570ff6888f8685a2b68c009b26dfc5))
+
+* say the tool-choice table is intended for reads, enforced by the account ([#656](https://github.com/cubrid-lab/cubrid-mcp-server/issues/656)) ([1af2c44](https://github.com/cubrid-lab/cubrid-mcp-server/commit/1af2c441855b5ed41cec9ccbf87a72919aa58822))
 
 ### CI
 
