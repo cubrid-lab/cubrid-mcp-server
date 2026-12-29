@@ -114,11 +114,11 @@ jobs:
             cat /tmp/note-quality.txt
           else
             cat /tmp/note-quality.txt
-            echo "::warning::The v$version release notes still need curation; ci-gate fails on the release PR until then. See RELEASING.md."
+            echo "::warning::The v$version release notes still need curation; the release PR cannot be merged until then. See RELEASING.md."
             {
               echo "## The v$version release notes still need curation"
               echo
-              echo 'The composed draft is on the release PR. `ci-gate` fails there until these are fixed:'
+              echo 'The composed draft is on the release PR. It cannot be merged until these are fixed (approve its waiting CI run to see `ci-gate`):'
               echo
               echo '```'
               cat /tmp/note-quality.txt

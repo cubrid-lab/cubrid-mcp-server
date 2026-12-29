@@ -550,8 +550,9 @@ def test_uncurated_notes_reach_the_release_pr_but_cannot_be_merged_or_published(
     assert 'scripts/check_release_note_quality.py --version "$(VERSION)"' in full
 
 
-# The freeze and compose/push steps of release-please.yml are shared verbatim by
-# pycubrid, sqlalchemy-cubrid and cubrid-mcp-server, and so are these tests (#801).
+# The freeze step of release-please.yml is shared verbatim by pycubrid, sqlalchemy-cubrid
+# and cubrid-mcp-server (#801). The compose step is too, except that this repository runs
+# `make release-draft-check` in it.
 REVIEW_COUNT = (
     "count=$(gh pr list --state open --base main --limit 100"
     " --label 'autorelease: review' --json number --jq 'length')"
