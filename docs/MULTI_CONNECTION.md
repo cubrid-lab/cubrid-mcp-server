@@ -51,6 +51,31 @@ Then, in a client conversation: *"Query the analytics database for …"* — the
 - Named connections do **not** inherit values from the bare variables — specify every field for each named connection.
 - Selecting an unknown connection returns a clear error listing the available names.
 
+## Startup errors
+
+The server validates these settings before it connects to a database.
+
+If the list contains `reporting,REPORTING`, the parser reports
+`duplicate connection name 'REPORTING'`. Keep the name once.
+
+```bash
+export CUBRID_CONNECTIONS=reporting
+```
+
+If `CUBRID_REPORTING_PASSWORD` is unset, startup stops with
+`missing required environment variable: CUBRID_REPORTING_PASSWORD`.
+Set it separately even if the default connection already has a password.
+For a disposable local lab with an empty password, explicitly set the variable
+to an empty string. Use the actual credential for other environments.
+
+```bash
+export CUBRID_REPORTING_PASSWORD=''
+```
+
+Each named connection requires its own non-blank `HOST`, `USER` and
+`DATABASE`, plus a defined `PASSWORD`. The port defaults to 33000 and
+the optional MCP settings use their built-in defaults.
+
 ## Per-connection isolation
 
 Each connection is independently configured and enforced:
