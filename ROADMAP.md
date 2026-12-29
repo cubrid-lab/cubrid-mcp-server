@@ -60,7 +60,7 @@ Releases after v0.2.1 are recorded in the [CHANGELOG](CHANGELOG.md).
 - `py.typed` marker and dynamically derived package version. (#54, #55)
 - CI reports coverage and runs a lowest-direct dependency-resolution job. (#50, #51, #56)
 
-### v0.2.0
+### v0.2.0 (never released; shipped in v0.2.1)
 - `explain_query` rejects multi-statement input as defense in depth. (#29)
 - Raised `pycubrid` minimum to `>=1.4,<2`. (#28)
 - Edge-case test coverage across `safety`, `_render_rows`, `_coerce`, and
