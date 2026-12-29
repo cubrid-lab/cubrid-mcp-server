@@ -8,7 +8,7 @@ The reviewed candidate `CHANGELOG.md` section is the source of each published Gi
 4. Credit verified human contributors beside their changes; do not infer authorship from a reported issue or mislabel bots. Preserve necessary factual details in linked docs/PRs if shortening.
 5. Use a single accurate Full Changelog link in the extracted published body. Verify the exact version, commit/tag ancestry and rendered Markdown.
 
-Candidate-only guard: `python3 scripts/check_release_note_quality.py --version X.Y.Z`. This runs through the existing `make release-check VERSION=X.Y.Z` before actual publication. It checks the candidate after v0.8.0 and intentionally does **not** retroactively modify historical notes. Reviewers must still verify semantic overlap, security claims and contributor identities manually.
+Candidate-only guard: `python3 scripts/check_release_note_quality.py --version X.Y.Z`. This runs through the existing `make release-check VERSION=X.Y.Z` before actual publication. It checks the candidate after v0.8.0 and intentionally does **not** retroactively modify historical notes. It refuses two entries under one heading that credit the same PR, except under `Upgrade notes`, where one PR can need several steps. It cannot see that two different PR numbers describe one change, as in the first v0.7.0 notes (#430 and #454), so reviewers must still verify semantic overlap, security claims and contributor identities manually.
 
 Historical release-note repairs are tracked separately in #529 and require their own reviewed source PR, exact public-body backup, concurrency checks, body-only patch approval and read-after-write verification. This documentation does not authorize a release, a new tag, any PyPI artifact or published-body editing.
 
