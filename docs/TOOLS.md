@@ -284,7 +284,7 @@ Example: `explain_query(sql="SELECT name, price FROM product WHERE category = 'f
 
 #### `table_row_counts(table_names=None, connection=None)`
 
-`COUNT(*)` for one table or many — cheaper than sampling rows to estimate size. Returns `{"tables": [{"table", "row_count"}, …], "truncated": bool, "total_tables": int}`, where `total_tables` is the number of user tables in the database; a table that is unknown, ambiguous (see [Table names and owners](#schema-inspection)) or fails to count has `"row_count": null` and an `error`. From CUBRID 11.2 on, `COUNT(*)` names the table as `"OWNER"."table"`, so a table owned by another user is counted even when the configured user has a table of that name or none.
+`COUNT(*)` gives exact row counts for one table or many and can be expensive on large tables. Pass a small list of table names when possible and keep requests within the per-call limit below. Returns `{"tables": [{"table", "row_count"}, …], "truncated": bool, "total_tables": int}`, where `total_tables` is the number of user tables in the database; a table that is unknown, ambiguous (see [Table names and owners](#schema-inspection)) or fails to count has `"row_count": null` and an `error`. From CUBRID 11.2 on, `COUNT(*)` names the table as `"OWNER"."table"`, so a table owned by another user is counted even when the configured user has a table of that name or none.
 
 - Omitted or `None`: counts the first 50 user tables in name order. If the database has more, `truncated` is `true`; pass the remaining names (from `all_table_names`) in batches of up to 50.
 - Explicit list: counts those tables; more than 50 names raises `too many tables requested (N); limit is 50 per call`.

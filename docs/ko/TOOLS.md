@@ -286,7 +286,7 @@ CUBRID `SHOW TRACE`를 통해 `SELECT`/`WITH` 문의 실행 계획/트레이스�
 
 #### `table_row_counts(table_names=None, connection=None)`
 
-한 테이블 또는 여러 테이블의 `COUNT(*)` — 크기를 추정하려고 행을 샘플링하는 것보다 저렴합니다. `{"tables": [{"table", "row_count"}, …], "truncated": bool, "total_tables": int}`를 반환하며, `total_tables`는 데이터베이스의 사용자 테이블 수입니다. 알 수 없거나 모호하거나(위의 "테이블 이름과 소유자" 참고) 카운트에 실패한 테이블은 `"row_count": null`과 `error`를 가집니다. CUBRID 11.2부터 `COUNT(*)`는 테이블을 `"OWNER"."table"`로 지정하므로, 설정된 사용자에게 같은 이름의 테이블이 있든 없든 다른 사용자가 소유한 테이블도 카운트됩니다.
+`COUNT(*)`를 사용해 한 테이블 또는 여러 테이블의 정확한 행 수를 반환합니다. 대규모 테이블에서는 비용이 클 수 있으므로, 가능하면 소수의 테이블 이름을 지정하고 아래의 호출당 제한을 지키세요. `{"tables": [{"table", "row_count"}, …], "truncated": bool, "total_tables": int}`를 반환하며, `total_tables`는 데이터베이스의 사용자 테이블 수입니다. 알 수 없거나 모호하거나(위의 "테이블 이름과 소유자" 참고) 카운트에 실패한 테이블은 `"row_count": null`과 `error`를 가집니다. CUBRID 11.2부터 `COUNT(*)`는 테이블을 `"OWNER"."table"`로 지정하므로, 설정된 사용자에게 같은 이름의 테이블이 있든 없든 다른 사용자가 소유한 테이블도 카운트됩니다.
 
 - 생략하거나 `None`: 이름 순으로 처음 50개 사용자 테이블을 카운트합니다. 테이블이 더 있으면 `truncated`가 `true`이며, 나머지 이름(`all_table_names`로 확인)을 최대 50개씩 나누어 전달하세요.
 - 명시적 리스트: 해당 테이블을 카운트하며, 50개를 넘으면 `too many tables requested (N); limit is 50 per call` 오류가 발생합니다.
