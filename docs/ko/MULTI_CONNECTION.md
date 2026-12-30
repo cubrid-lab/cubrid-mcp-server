@@ -53,6 +53,32 @@ export CUBRID_ANALYTICS_DATABASE=analytics
 - 이름 있는 연결은 기본 변수를 **상속하지 않습니다** — 모든 필드를 각각 지정해야 합니다.
 - 알 수 없는 연결을 선택하면 사용 가능한 이름을 안내하는 명확한 오류가 반환됩니다.
 
+## 시작 시 발생하는 오류
+
+서버는 데이터베이스에 연결하기 전에 이 설정을 검증합니다.
+
+목록에 `reporting,REPORTING`을 함께 지정하면
+`duplicate connection name 'REPORTING'` 오류가 발생합니다.
+같은 이름은 한 번만 지정하세요.
+
+```bash
+export CUBRID_CONNECTIONS=reporting
+```
+
+`CUBRID_REPORTING_PASSWORD`를 설정하지 않으면
+`missing required environment variable: CUBRID_REPORTING_PASSWORD`
+오류가 발생하고 서버가 시작되지 않습니다. 기본 연결에 비밀번호가 있어도
+이 변수는 별도로 설정해야 합니다. 비밀번호가 없는 일회용 로컬 실습 환경에서만
+빈 문자열을 명시적으로 설정하세요. 다른 환경에서는 실제 비밀번호를 사용하세요.
+
+```bash
+export CUBRID_REPORTING_PASSWORD=''
+```
+
+각 이름 있는 연결에는 공백이 아닌 `HOST`, `USER`, `DATABASE` 값과
+정의된 `PASSWORD` 변수가 필요합니다. 포트 기본값은 33000이며,
+선택적인 MCP 설정에는 내장 기본값이 적용됩니다.
+
 ## 연결별 격리
 
 각 연결은 독립적으로 구성되고 강제됩니다:

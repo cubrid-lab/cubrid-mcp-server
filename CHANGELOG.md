@@ -23,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Documentation
 
+- **Startup errors for named connections (#705)** — the English and Korean guides explain duplicate names and how to distinguish an unset password from an empty one in a disposable local lab. [#706](https://github.com/cubrid-lab/cubrid-mcp-server/pull/706) by @Sinan2114.
 - **Skipped versions explained:** the changelog now says that 0.2.0 was never released and that 0.4.0 is the first version on PyPI. [#697](https://github.com/cubrid-lab/cubrid-mcp-server/pull/697) by @yeongseon.
 - **One path to get help (#481)** — the README, in English and Korean, has a Getting Help section that leads to the Quick Start's failure table, Troubleshooting and `SUPPORT.md`. `SUPPORT.md` now starts with those pages, has a route for questions and says what to leave out of a public issue. [#693](https://github.com/cubrid-lab/cubrid-mcp-server/pull/693) by @yeongseon.
 - Clarify that `table_row_counts` returns exact counts that can be expensive on large tables, and recommend requesting a few tables at a time (#578).
