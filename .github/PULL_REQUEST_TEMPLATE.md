@@ -86,3 +86,8 @@ See CONTRIBUTING.md#pull-request-and-commit-titles.
      or None; recheck before merge and reconcile displaced PRs. -->
 Related PRs and precedence: None
 Unresolved decision or dependency: None
+
+## Agent involvement (if material)
+
+- Agent role and scope of human verification:
+- For an authorized autonomous task, local non-reserved issue and accountable operator:
