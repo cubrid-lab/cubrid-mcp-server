@@ -231,7 +231,7 @@ docs tasks need only the applicable fields.
 
 - Put dated progress, pause/resume notes and review outcomes in comments. Keep
   historical evidence in the body with its original revision/date and evidence limits.
-- For maintainer-operated autonomous agents and internally assigned work, set the actual implementer in GitHub Assignees before implementation. A comment is not a substitute for agent assignment; newcomer-reserved issues also require specific authorization.
+- For maintainer-operated autonomous agents and internally assigned work, set the actual implementer in GitHub Assignees before implementation. A comment is not a substitute for agent assignment; newcomer-reserved issues are excluded from autonomous work without exception.
 - Human-led outside contributors (including AI-assisted human work) may start an unclaimed issue or submit a PR without maintainer preapproval or self-assignment rights. Check Assignees, comments and open PRs, and coordinate before overlapping someone else's claimed work; comments are encouraged but optional.
 - Maintainers manage assignments, labels and handoffs while preserving existing contributor evidence and open PRs.
 - Reconcile stale dependencies and checklists before closing. A merged child or
@@ -355,14 +355,14 @@ Rules:
 
 - **Human-led community contributors (including people directing and reviewing AI-assisted work)** may start an unassigned `good first issue` and submit a PR without prior maintainer authorization, GitHub Assignee permission, or internal agent tooling.
 - First check current Assignees, comments, and open PRs. An interest comment is welcome but optional: it is not an approval requirement or exclusive ownership. Coordinate before overlapping or taking over claimed work.
-- **Maintainer-operated autonomous coding agents** must have explicit permission naming that specific newcomer-reserved issue and an actual GitHub assignment before implementation. Broad backlog/release requests are not authorization.
+- **Autonomous coding agents:** `good first issue` and any newcomer-reserved task are exclusively for human-led contributors, including people who direct AI assistance. Autonomous agents (external or maintainer-operated) must never claim, comment on, edit, assign, relabel, close, implement, submit PRs for, or otherwise take over or bypass existing newcomer-reserved issues. There are no exceptions, even with specific maintainer authorization. Human maintainers manage any newcomer issue lifecycle; agents may discover and report new opportunities without taking ownership or touching existing issues.
 - Maintainers manage Assignees and labels; ordinary CI/review/merge requirements continue for every contribution.
 - Unclaimed: retain `good first issue`.
 - A PR is opened: maintainers remove `good first issue` and add `status: in progress`, coordinating ownership.
 - A PR is merged: close the issue.
 - A PR closes unmerged: check that no other open PR still owns the task before restoring `good first issue` and removing `status: in progress`.
 - Keep at least three genuinely unclaimed XS/S newcomer issues with a small blast radius and a reference pattern.
-- A release-blocker handoff to an autonomous agent requires a recorded maintainer decision after checking Assignees, comments and open PRs.
+- A non-newcomer release-blocker handoff to an autonomous agent requires a recorded maintainer decision after checking Assignees, comments and open PRs.
 
 ## Documentation definition of done
 
@@ -447,3 +447,13 @@ machine-readable identifiers only to improve prose.
 This repository owns **the Python MCP server and CUBRID tool schemas**. Even when an issue, PR or release note mentions another CUBRID Lab project, its title, opening rationale, test evidence, ADR decision and implementation acceptance must be independently understandable using MCP protocol/tool API, connection/session handlers, tool error responses and end-to-end integrations executed in this repository. Do not copy another repository's language/tool requirements, issue tracking, architecture approval or release schedule.
 
 Drivers and example packages may be dependencies or documented usage links; another project's test pass does not certify MCP tool results here. Use external links as explicit dependency or research context; keep local tests, review decisions and issue closure local. Verify the relevant PR title/body, issue, contributor instructions and published docs for pasted foreign terminology. This is a manual writing check and leaves existing CI and maintainer approval unchanged.
+
+## Human-led and bounded autonomous contributions
+
+Human-only and human-directed AI-assisted contributions are equally welcome under the existing unclaimed-work path; no agent tool or tool-specific reviewer is required.
+
+`good first issue` and any newcomer-reserved task are exclusively for human-led contributors, including people who direct AI assistance. Autonomous agents (external or maintainer-operated) must never claim, comment on, edit, assign, relabel, close, implement, submit PRs for, or otherwise take over or bypass existing newcomer-reserved issues. There are no exceptions, even with specific maintainer authorization. Human maintainers manage any newcomer issue lifecycle; agents may discover and report new opportunities without taking ownership or touching existing issues.
+
+External or maintainer-operated autonomous agents may participate only on explicitly authorized, narrowly scoped, non-reserved local issues with an accountable human operator and a verified GitHub assignee. Check ownership and overlapping PRs, record acceptance criteria, affected files, non-goals and stop conditions before work, and stop when scope, permission, safety or evidence is uncertain. This is not authorization for other work, workflow privileges, merge or release. Report material agent involvement, actual checks and results, omitted checks, residual risks and the extent of human verification truthfully. No evaluation score or AI review replaces applicable CI, independent review or required human approval.
+
+Preserve the existing MCP tool allowlists, read/write and destructive operation safety, credentials, integration evidence and release policy. Existing local engineering, testing, security, review and release requirements remain unchanged. Record and review actual evidence from a bounded pilot before expanding autonomous participation.
