@@ -230,11 +230,11 @@ def _finish(args: argparse.Namespace, project: str, status: int) -> int:
             log_file = args.results_dir / "logs" / f"{SERVICE}.log"
             try:
                 log_file.parent.mkdir(parents=True, exist_ok=True)
-                with log_file.open("w") as handle:
+                with log_file.open("w", encoding="utf-8", errors="replace") as handle:
                     _run(logs, _compose_env(args), handle)
-                sys.stdout.write(log_file.read_text())
+                sys.stdout.write(log_file.read_text(encoding="utf-8", errors="replace"))
                 sys.stdout.flush()
-            except OSError as exc:
+            except (OSError, UnicodeError) as exc:
                 # The log is a best-effort diagnostic: it must never skip the cleanup
                 # below or replace the lane's own status.
                 print(
