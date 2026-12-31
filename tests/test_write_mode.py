@@ -236,6 +236,25 @@ def test_execute_write_rolls_back_on_commit_error(monkeypatch: pytest.MonkeyPatc
     assert conns[0].committed is False
 
 
+def test_execute_write_commit_failure_says_outcome_unknown(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    db, _ = _db_with(monkeypatch, commit_error=pycubrid.OperationalError("lost"))
+    with pytest.raises(DatabaseError, match="write failed") as excinfo:
+        db.execute_write("INSERT INTO t VALUES (1)")
+    assert "outcome is unknown" in str(excinfo.value)
+    db, _ = _db_with(monkeypatch, commit_error=socket.timeout())
+    with pytest.raises(QueryTimeoutError, match="outcome is unknown"):
+        db.execute_write("INSERT INTO t VALUES (1)")
+
+
+def test_execute_write_statement_failure_keeps_message(monkeypatch: pytest.MonkeyPatch) -> None:
+    db, _ = _db_with(monkeypatch, execute_error=ValueError("boom"))
+    with pytest.raises(DatabaseError) as excinfo:
+        db.execute_write("INSERT INTO t VALUES (1)")
+    assert "outcome is unknown" not in str(excinfo.value)
+
+
 def test_execute_write_discards_connection_on_rollback_failure(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
