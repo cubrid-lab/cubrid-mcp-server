@@ -171,8 +171,10 @@ class ConnectionRegistry:
             return self.configs[name]
         except KeyError:
             available = ", ".join(sorted(self.configs))
+            # The name comes from the client: never echo an oversized one back.
+            shown = repr(name) if len(name) <= 128 else f"<name of {len(name)} characters>"
             raise ConfigError(
-                f"unknown connection {name!r}. Available connections: {available}"
+                f"unknown connection {shown}. Available connections: {available}"
             ) from None
 
     @classmethod
