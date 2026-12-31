@@ -20,6 +20,8 @@
 
 기본값은 읽기 전용입니다. 데이터를 바꾸는 도구는 [`execute_write`](#execute_writesql-connectionnone) 하나뿐이며, 쓰기 모드를 켜지 않으면(`CUBRID_MCP_WRITE=1` 또는 어느 연결에든 `CUBRID_<NAME>_MCP_WRITE=1`) 이 도구는 존재하지 않습니다. [보안 모델](SECURITY_MODEL.md)을 참고하세요.
 
+`readOnlyHint`와 `destructiveHint`는 MCP 클라이언트가 언제 사용자에게 확인을 요청할지 판단하는 데 쓰는 참고 정보이며, 실제로 허용되는 작업은 데이터베이스 계정의 권한에 따라 결정됩니다.
+
 ## 도구
 
 각 도구 아래의 예시는 실제 응답입니다. `cubrid/cubrid:11.4` Docker 이미지를 대상으로 `CUBRID_MCP_WRITE=1`, `CUBRID_MCP_MAX_ROWS=3`과 다음 데모 스키마를 설정한 뒤 MCP stdio(FastMCP 클라이언트)로 도구를 호출해 수집했습니다.

@@ -9,6 +9,7 @@ from typing import Any
 
 import pytest
 from fastmcp import Client
+from mcp.types import Tool
 
 from cubrid_mcp_server import __version__, server
 from cubrid_mcp_server.config import DEFAULT_CONNECTION, Config, ConnectionRegistry
@@ -1557,22 +1558,38 @@ def _tools_missing_connection(tools: list[Any]) -> list[str]:
     return missing
 
 
-@pytest.mark.parametrize("write_enabled", [False, True], ids=["default", "write-enabled"])
-async def test_every_tool_declares_optional_connection(
-    monkeypatch: pytest.MonkeyPatch, write_enabled: bool
-) -> None:
-    # docs/MULTI_CONNECTION.md: every tool accepts an optional named connection (#585).
-    # execute_write is registered at import time only in write mode, so reload the module.
-    if write_enabled:
-        monkeypatch.setenv("CUBRID_MCP_WRITE", "1")
-    else:
-        monkeypatch.delenv("CUBRID_MCP_WRITE", raising=False)
-    module = importlib.reload(server)
+@pytest.fixture(params=[False, True], ids=["default", "write-enabled"])
+async def listed_tools(request: pytest.FixtureRequest) -> list[Tool]:
+    write_enabled = request.param
+    # Registration happens at import time. A named connection can also enable writes.
     try:
-        async with Client(module.mcp) as client:
-            tools = await client.list_tools()
-        assert ("execute_write" in {tool.name for tool in tools}) is write_enabled
-        assert _tools_missing_connection(tools) == []
+        with pytest.MonkeyPatch.context() as env:
+            env.delenv("CUBRID_CONNECTIONS", raising=False)
+            if write_enabled:
+                env.setenv("CUBRID_MCP_WRITE", "1")
+            else:
+                env.delenv("CUBRID_MCP_WRITE", raising=False)
+            module = importlib.reload(server)
+            async with Client(module.mcp) as client:
+                tools = await client.list_tools()
+            assert ("execute_write" in {tool.name for tool in tools}) is write_enabled
+            return tools
     finally:
-        monkeypatch.delenv("CUBRID_MCP_WRITE", raising=False)
         importlib.reload(server)
+
+
+def test_every_tool_declares_optional_connection(listed_tools: list[Tool]) -> None:
+    # docs/MULTI_CONNECTION.md: every tool accepts an optional named connection (#585).
+    assert _tools_missing_connection(listed_tools) == []
+
+
+def test_tool_annotations(listed_tools: list[Tool]) -> None:
+    assert listed_tools
+    for tool in listed_tools:
+        assert tool.annotations is not None, tool.name
+        hints = tool.annotations.model_dump(by_alias=True)
+        if tool.name == "execute_write":
+            assert hints["readOnlyHint"] is False
+            assert hints["destructiveHint"] is True
+        else:
+            assert hints["readOnlyHint"] is True, tool.name

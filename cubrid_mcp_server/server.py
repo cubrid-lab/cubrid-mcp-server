@@ -213,7 +213,7 @@ def _owner_filter(table: _Table, alias: str) -> tuple[str, tuple[Any, ...]]:
     return f"{alias}.class_name = ? AND {alias}.owner_name = ?", (table.name, table.owner)
 
 
-@mcp.tool
+@mcp.tool(annotations={"readOnlyHint": True})
 def all_table_names(connection: str | None = None) -> list[str]:
     """Return every user table in the connected CUBRID database.
 
@@ -223,7 +223,7 @@ def all_table_names(connection: str | None = None) -> list[str]:
     return _all_table_names(connection)
 
 
-@mcp.tool
+@mcp.tool(annotations={"readOnlyHint": True})
 def filter_table_names(substring: str, connection: str | None = None) -> list[str]:
     """Return user tables whose name contains ``substring`` (case-insensitive)."""
     needle = substring.strip().lower()
@@ -276,13 +276,13 @@ def _schema_definitions(table: _Table, connection: str | None = None) -> list[di
     ]
 
 
-@mcp.tool
+@mcp.tool(annotations={"readOnlyHint": True})
 def schema_definitions(table_name: str, connection: str | None = None) -> list[dict[str, Any]]:
     """Return column metadata for ``table_name``: name, type, nullability, default, PK flag."""
     return _schema_definitions(_resolve_table(table_name, connection), connection)
 
 
-@mcp.tool
+@mcp.tool(annotations={"readOnlyHint": True})
 def describe_table(table_name: str, connection: str | None = None) -> dict[str, Any]:
     """Return full metadata for ``table_name``: columns, primary key, and indexes."""
     return _describe_table(_resolve_table(table_name, connection), connection)
@@ -350,7 +350,7 @@ def _list_indexes(table: _Table, connection: str | None = None) -> list[dict[str
     return list(indexes.values())
 
 
-@mcp.tool
+@mcp.tool(annotations={"readOnlyHint": True})
 def list_indexes(table_name: str, connection: str | None = None) -> list[dict[str, Any]]:
     """Return indexes for ``table_name`` with their key columns and flags.
 
@@ -360,7 +360,7 @@ def list_indexes(table_name: str, connection: str | None = None) -> list[dict[st
     return _list_indexes(_resolve_table(table_name, connection), connection)
 
 
-@mcp.tool
+@mcp.tool(annotations={"readOnlyHint": True})
 def explain_query(sql: str, connection: str | None = None) -> dict[str, Any]:
     """Return CUBRID's execution plan/trace for a ``SELECT`` or ``WITH`` statement.
 
@@ -400,7 +400,7 @@ def explain_query(sql: str, connection: str | None = None) -> dict[str, Any]:
         return {"sql": cleaned, "plan": plan, "truncated": truncated}
 
 
-@mcp.tool
+@mcp.tool(annotations={"readOnlyHint": True})
 def table_row_counts(
     table_names: list[str] | None = None, connection: str | None = None
 ) -> dict[str, Any]:
@@ -467,7 +467,7 @@ def _quote_ident(name: str) -> str:
     return '"' + name.replace('"', '""') + '"'
 
 
-@mcp.tool
+@mcp.tool(annotations={"readOnlyHint": True})
 def list_serials(connection: str | None = None) -> list[dict[str, Any]]:
     """Return CUBRID SERIAL sequences with current value, increment, and bounds."""
     database = _db(connection)
@@ -501,7 +501,7 @@ def list_serials(connection: str | None = None) -> list[dict[str, Any]]:
     ]
 
 
-@mcp.tool
+@mcp.tool(annotations={"readOnlyHint": True})
 def list_class_hierarchy(
     table_name: str | None = None, connection: str | None = None
 ) -> list[dict[str, Any]]:
@@ -534,7 +534,7 @@ def list_class_hierarchy(
     return [{"class_name": k, "super_classes": v} for k, v in hierarchy.items()]
 
 
-@mcp.tool
+@mcp.tool(annotations={"readOnlyHint": True})
 def execute_query(sql: str, connection: str | None = None) -> dict[str, Any]:
     """Execute a read-only SQL statement and return rows, truncated if large.
 
@@ -570,7 +570,7 @@ def execute_query(sql: str, connection: str | None = None) -> dict[str, Any]:
         }
 
 
-@mcp.tool
+@mcp.tool(annotations={"readOnlyHint": True})
 def health_check(connection: str | None = None) -> dict[str, Any]:
     """Check database connectivity on demand and report server status."""
     return _db(connection).health_check()
@@ -646,7 +646,7 @@ def execute_write(sql: str, connection: str | None = None) -> dict[str, Any]:
 # Register the write tool only when write mode is enabled at startup, so a
 # read-only deployment never exposes a write path in MCP capability discovery.
 if _write_mode_requested():
-    mcp.tool(execute_write)
+    mcp.tool(execute_write, annotations={"readOnlyHint": False, "destructiveHint": True})
 
 
 # Custom URI scheme for CUBRID schema resources. Registering schema metadata as

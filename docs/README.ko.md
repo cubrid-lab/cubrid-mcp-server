@@ -43,6 +43,8 @@ CUBRID나 MCP가 처음이라면 [빠른 시작 가이드](ko/quickstart.md)를 
 | `health_check` | 데이터베이스 연결 상태 확인 |
 | `execute_write` | 단일 `INSERT`/`UPDATE`/`DELETE`를 원자적 트랜잭션으로 실행 (**옵트인 쓰기 모드 활성화 시에만 등록**) |
 
+MCP 클라이언트에는 `execute_write`를 제외한 모든 도구가 읽기 전용(`readOnlyHint: true`)으로 표시됩니다. `execute_write`는 행을 수정하거나 삭제할 수 있습니다(`readOnlyHint: false`, `destructiveHint: true`).
+
 ### 리소스 (Resources)
 
 스키마 메타데이터는 읽기 전용 [MCP Resources](https://modelcontextprotocol.io/docs/concepts/resources)로도 노출됩니다. 리소스는 도구와 동일한 읽기 전용 카탈로그 쿼리를 재사용하므로 데이터 접근 범위는 늘어나지 않습니다.
