@@ -817,6 +817,18 @@ def test_failed_read_rollback_discards_connection(
     assert len(created) == 2
 
 
+def test_failed_rollback_logs_warning(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    db, _ = _counting_db(monkeypatch, rows=[(1,)], rollback_error=RuntimeError("gone"))
+    with caplog.at_level("DEBUG", logger="cubrid_mcp_server.database"):
+        db.fetch_all("SELECT 1")
+    records = [r for r in caplog.records if "rollback failed" in r.getMessage()]
+    assert len(records) == 1
+    assert records[0].levelname == "WARNING"
+    assert records[0].exc_info
+
+
 @pytest.mark.parametrize(
     "error",
     [

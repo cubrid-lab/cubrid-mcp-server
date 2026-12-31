@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Name the connection in every audit record, so a log line shows which database a statement ran on. [#694](https://github.com/cubrid-lab/cubrid-mcp-server/pull/694) by @yeongseon.
 
+### Fixed
+
+- Log a failed rollback that discards the connection at `WARNING` with the traceback, so operators can see it. [#721](https://github.com/cubrid-lab/cubrid-mcp-server/issues/721)
+
 ### Deprecated
 
 - **`migrate_from_mysql` prompt (#555)** — it still works, but it will be removed in a later release, because this server supports CUBRID SQL only. Use the `write_cubrid_sql` prompt and describe what the statement should do. Tools and SQL checks are unchanged. [#699](https://github.com/cubrid-lab/cubrid-mcp-server/pull/699) by @yeongseon.
