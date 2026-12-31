@@ -265,7 +265,7 @@ class Database:
         try:
             connection.rollback()
         except Exception as exc:
-            logger.debug("rollback failed; discarding connection: %s", exc)
+            logger.warning("rollback failed; discarding connection: %s", exc)
             self._discard_connection()
 
     def execute_write(self, sql: str, params: tuple[Any, ...] | None = None) -> int:
