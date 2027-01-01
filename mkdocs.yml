@@ -88,6 +88,7 @@ markdown_extensions:
 
 exclude_docs: |
   overrides/
+  agents/
 
 plugins:
   - search
