@@ -41,7 +41,11 @@ if args[:2] != ["compose", "--file"] or args[3] != "--project-name":
     sys.exit("fake docker: unexpected call")
 command = args[5]
 if command == "logs":
-    print("fake cubrid log")
+    if os.environ.get("FAKE_LOGS_INVALID_UTF8"):
+        sys.stdout.buffer.write(b"prefix \\xff\\xfe\\x80 suffix\\n")
+        sys.stdout.buffer.flush()
+    else:
+        print("fake cubrid log")
 if command == "up" and os.environ.get("FAKE_UP_SLEEP"):
     time.sleep(float(os.environ["FAKE_UP_SLEEP"]))
 status = int(os.environ.get("FAKE_" + command.upper() + "_STATUS", "0"))
@@ -376,3 +380,22 @@ def test_an_unwritable_service_log_never_skips_cleanup(
     summary = json.loads((results / "summary.json").read_text())
     assert summary["status"] == "FAIL" and summary["exit_code"] == 3
     assert "could not save the service log" in capfd.readouterr().err
+
+
+def test_invalid_utf8_service_log_still_saves_prints_and_cleans_up(
+    fake: dict[str, Any],
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capfd: pytest.CaptureFixture[str],
+) -> None:
+    monkeypatch.setenv("FAKE_PYTEST_STATUS", "3")
+    monkeypatch.setenv("FAKE_LOGS_INVALID_UTF8", "1")
+    results = tmp_path / "results"
+    assert run_integration.main(reporting_args(fake, results)) == 3
+    assert_taken_down(fake)
+    saved = (results / "logs" / "cubrid.log").read_text(encoding="utf-8")
+    assert "prefix " in saved and "\ufffd" in saved and "suffix" in saved
+    out = capfd.readouterr().out
+    assert "prefix " in out and "\ufffd" in out and "suffix" in out
+    summary = json.loads((results / "summary.json").read_text())
+    assert summary["status"] == "FAIL" and summary["exit_code"] == 3
