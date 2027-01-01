@@ -98,9 +98,11 @@ docker-up: ## Start the Compose CUBRID (demodb on 127.0.0.1:CUBRID_TEST_PORT) an
 	CUBRID_VERSION="$(CUBRID_VERSION)" CUBRID_TEST_PORT="$(CUBRID_TEST_PORT)" $(COMPOSE) up --detach --wait cubrid
 
 LAB_COMPOSE = CUBRID_VERSION="$(CUBRID_VERSION)" CUBRID_TEST_PORT="$(CUBRID_TEST_PORT)" $(COMPOSE)
-CSQL = $(LAB_COMPOSE) exec -T cubrid csql -u dba demodb
-# $(value) passes SQL on as typed; otherwise Make would expand a "$" in the statement.
+CSQL = $(LAB_COMPOSE) exec -T --user cubrid cubrid csql -u dba demodb
+# Pass SQL on as typed: without $(value) and unexport, Make would expand "$(...)" in the
+# statement and could run it as a command on this machine.
 export LAB_SQL = $(value SQL)
+unexport SQL
 
 try: docker-up ## Start CUBRID in Docker, wait until it answers and run a first query
 	@$(CSQL) -c "SELECT VERSION()"
@@ -109,7 +111,7 @@ csql: ## Open CUBRID's own SQL shell, or run one statement with SQL="..."
 ifdef SQL
 	@$(CSQL) -c "$$LAB_SQL"
 else
-	@$(LAB_COMPOSE) exec cubrid csql -u dba demodb
+	@$(LAB_COMPOSE) exec --user cubrid cubrid csql -u dba demodb
 endif
 
 docker-down: ## Stop and remove the Compose container and network; keeps the data volume
