@@ -49,7 +49,7 @@ rather than a bare "session control (#297)".
 
 Repository-specific rules in this file keep precedence, including the
 read-only safety invariant, redacted audit output, stderr-only logging, the
-Makefile checks and the review and merge rules above. The rule is a writing
+Makefile checks and the review and merge rules in the [pull request guide](pull-requests.md). The rule is a writing
 convention checked during normal review, not a CI gate or required
 reviewer. Do not rename test names, fixtures, agent-eval task IDs or other
 machine-readable identifiers only to improve prose.

@@ -7,9 +7,6 @@
 
 Issue titles use **type only** (such as `feat: ...`, `bug: ...`), with no required module scope. Explain a clear human-readable problem or goal and verifiable acceptance criteria; separate verified observations from assumptions and omit personal comments/internal IDs. Triage evaluates validity, duplication, scope, priority and size; PRs/commits follow local Conventional Commits and existing PR validation gates. Follow [CONTRIBUTING.md](../../CONTRIBUTING.md) and the local issue forms.
 
-
-Guidance for AI agents and contributors working in this repository.
-
 ## Issue specification and ownership
 
 Issues and implementation acceptance are repository-local: file work in the
