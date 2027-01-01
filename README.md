@@ -46,6 +46,8 @@ below are the reference for configuration, tools and client setup.
 | `health_check` | Verify database connectivity on demand |
 | `execute_write` | Run a single `INSERT`/`UPDATE`/`DELETE` in an atomic transaction (**only registered when opt-in write mode is enabled**) |
 
+MCP clients see every tool marked as read-only (`readOnlyHint: true`) except `execute_write`, which can modify or delete rows (`readOnlyHint: false`, `destructiveHint: true`).
+
 ### Resources
 
 Schema metadata is also exposed as read-only [MCP Resources](https://modelcontextprotocol.io/docs/concepts/resources), so clients can discover and read schema context without a tool call. Resources reuse the same read-only catalog queries as the tools — no additional data access or write surface.

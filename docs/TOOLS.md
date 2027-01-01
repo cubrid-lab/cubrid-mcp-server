@@ -18,6 +18,8 @@ New to the server? Pick the row that matches what you want to do, then read that
 
 Read-only is the default. [`execute_write`](#execute_writesql-connectionnone) is the only tool that changes data, and it does not exist unless write mode is turned on (`CUBRID_MCP_WRITE=1`, or `CUBRID_<NAME>_MCP_WRITE=1` on any connection); see the [Security Model](SECURITY_MODEL.md).
 
+The `readOnlyHint` and `destructiveHint` annotations help MCP clients decide when to ask for confirmation, while the database account’s privileges determine which operations are allowed.
+
 ## Tools
 
 The examples under each tool are real responses, captured by calling the tools over MCP stdio (FastMCP client) against the `cubrid/cubrid:11.4` Docker image, with `CUBRID_MCP_WRITE=1` and `CUBRID_MCP_MAX_ROWS=3` and this demo schema:

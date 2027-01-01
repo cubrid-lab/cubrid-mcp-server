@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- MCP clients can now distinguish read-only tools from `execute_write`, which can modify or delete rows. [#725](https://github.com/cubrid-lab/cubrid-mcp-server/issues/725)
 - Name the connection in every audit record, so a log line shows which database a statement ran on. [#694](https://github.com/cubrid-lab/cubrid-mcp-server/pull/694) by @yeongseon.
 
 ### Deprecated
