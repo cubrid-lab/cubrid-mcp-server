@@ -93,8 +93,9 @@ make docker-up
 docker compose exec -T cubrid csql -u dba demodb -c "SELECT VERSION()"
 ```
 
-`make docker-up` waits until CUBRID is healthy. Use `csql` for the SQL, and call the MCP tool against the same database to reproduce.
+`make docker-up` waits until CUBRID is healthy. Reproduce by calling the MCP tool on this database, and use `csql` to look at the data.
 
+- Start both runs from the same data: use tables of your own, and recreate them in between.
 - Show the person you work with the command, the CUBRID version and both results, and suggest that they run it themselves.
 - If Docker is not available, say that this was not run. Offline tests do not replace it.
 - Changes to documentation only do not need it.
