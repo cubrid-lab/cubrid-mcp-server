@@ -84,6 +84,24 @@ jobs call these targets); `make help` lists them by group.
 - `make release-check VERSION=x.y.z` — read-only release consistency gate (run by `publish.yml`);
   `make release-draft-check` is the same without the editorial note gate (run by `release-please.yml`)
 
+## Try it on a real CUBRID
+
+Before you change queries, schema tools, connections or safety checks, reproduce the current behavior on a real server. Run the same thing again after the change.
+
+```bash
+make try                             # start CUBRID in Docker and wait for it
+make csql SQL="SELECT VERSION()"     # run one statement; without SQL it opens the shell
+```
+
+Reproduce by calling the MCP tool on this database, and use `make csql` to look at the data.
+
+- If a command fails, for example because port 33000 is taken, stop and report it. Do not test another server instead.
+- Start both runs from the same data: use tables of your own, and recreate them in between. Check first which tables your run drops or rewrites, because the database may already hold the person's tables.
+- Show the person you work with the command, the CUBRID version and both results, and suggest that they run it themselves.
+- If Docker is not available, say that this was not run. Offline tests do not replace it.
+- Changes to documentation only do not need it.
+- When both runs are done, `make docker-down` stops CUBRID and keeps the data. If CUBRID was already running before you started, leave it running. Do not delete the Docker volumes unless the person asks: the data may be theirs.
+
 ## Release Process
 
 Version is single-sourced from `cubrid_mcp_server/__init__.py` → `__version__ = "x.y.z"`
