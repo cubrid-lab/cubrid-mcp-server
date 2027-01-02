@@ -52,6 +52,8 @@ CREATE SERIAL order_no START WITH 1000 INCREMENT BY 10;
 
 데이터베이스의 모든 사용자 테이블을 나열합니다. 시스템·카탈로그 테이블은 제외됩니다.
 
+이 목록에는 뷰가 포함되지 않습니다. 뷰를 찾으려면 [`execute_query`](#execute_querysql-connectionnone)로 `SELECT vclass_name, owner_name FROM db_vclass;`를 실행하세요. 뷰 이름을 알면 같은 방식으로 행을 읽을 수 있습니다. 예: `SELECT * FROM my_view LIMIT 10;`.
+
 예시: `all_table_names()` 응답
 
 ```json
