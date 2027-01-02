@@ -50,6 +50,8 @@ These examples were captured in a controlled documentation fixture: a write-enab
 
 Lists every user table in the database. System and catalog tables are excluded.
 
+Views are not included in this list. To find views, run `SELECT vclass_name, owner_name FROM db_vclass;` through [`execute_query`](#execute_querysql-connectionnone). Once you know a view's name, you can read its rows the same way, for example `SELECT * FROM my_view LIMIT 10;`.
+
 Example: `all_table_names()` returns
 
 ```json
