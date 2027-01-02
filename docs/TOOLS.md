@@ -50,7 +50,7 @@ These examples were captured in a controlled documentation fixture: a write-enab
 
 Lists every user table in the database. System and catalog tables are excluded.
 
-Views are not included in this list. To find views, run `SELECT vclass_name, owner_name FROM db_vclass;` through [`execute_query`](#execute_querysql-connectionnone). Once you know a view's name, you can read its rows the same way, for example `SELECT * FROM my_view LIMIT 10;`.
+Views are not included in this list. To find views, run `SELECT class_name, owner_name FROM db_class WHERE class_type='VCLASS' AND is_system_class='NO';` through [`execute_query`](#execute_querysql-connectionnone) (reading `owner_name` needs CUBRID 11.2 or later). Once you know a view's name, you can read its rows the same way, for example `SELECT * FROM my_view LIMIT 10;`. The other table tools answer `unknown table` for a view name: `schema_definitions`, `describe_table`, `list_indexes` reject it, while `table_row_counts` reports that error.
 
 Example: `all_table_names()` returns
 
