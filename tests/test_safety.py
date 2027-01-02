@@ -558,3 +558,44 @@ def test_checkers_reject_side_effects_next_to_hash_names(sql: str, name: str) ->
 def test_ensure_read_only_allows_lookalikes_of_side_effect_functions(sql: str) -> None:
     ensure_read_only(sql)
     ensure_query_statement(sql)
+
+
+@pytest.mark.parametrize(
+    "sql",
+    [
+        # String functions with whitespace/comments before '(' (#753).
+        "SELECT REPLACE(name, 'a', 'b') FROM t",
+        "SELECT REPLACE (name, 'a', 'b') FROM t",
+        "SELECT REPLACE /* c */ (name, 'a', 'b') FROM t",
+        "SELECT * FROM t WHERE REPLACE (name, 'a', 'b') = 'x'",
+        "SELECT (REPLACE (name, 'a', 'b')) FROM t",
+        "SELECT INSERT('abcdef', 2, 3, 'XYZ') FROM t",
+        "SELECT INSERT ('abcdef', 2, 3, 'XYZ') FROM t",
+        # Non-reserved identifier 'lock' in SELECT / WITH (#753).
+        "SELECT lock FROM t",
+        "SELECT t.lock FROM t",
+        "SELECT lock, name FROM t",
+        "SELECT name AS lock FROM t",
+        "SELECT * FROM t WHERE lock = 1",
+        "SELECT * FROM lock",
+        "WITH c AS (SELECT lock FROM t) SELECT REPLACE (lock, 'a', 'b') FROM c",
+    ],
+)
+def test_ensure_read_only_allows_function_calls_and_lock_identifier(sql: str) -> None:
+    ensure_read_only(sql)
+    ensure_query_statement(sql)
+
+
+@pytest.mark.parametrize(
+    "sql",
+    [
+        "WITH x AS (REPLACE INTO t VALUES (1)) SELECT 1",
+        "WITH x AS (SELECT 1) REPLACE INTO t VALUES (1)",
+        "WITH x AS (INSERT INTO t VALUES (1)) SELECT 1",
+        "WITH x AS (SELECT 1) INSERT INTO t VALUES (1)",
+        "LOCK TABLE t WRITE",
+    ],
+)
+def test_ensure_read_only_still_rejects_cte_writes_and_lock_statement(sql: str) -> None:
+    with pytest.raises(UnsafeSQLError):
+        ensure_read_only(sql)

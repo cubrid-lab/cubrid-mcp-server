@@ -68,7 +68,10 @@ QUERY_REJECTED_KEYWORDS: frozenset[str] = WRITE_KEYWORDS | frozenset(
 # Keywords that mutate data/schema or otherwise escape read-only mode. Even when a
 # statement begins with an allowed keyword (e.g. a CTE ``WITH ... AS (...) DELETE`` or
 # a ``SELECT ... FOR UPDATE``), the presence of any of these anywhere in the token
-# stream is rejected as defence-in-depth.
+# stream is rejected as defence-in-depth. ``LOCK`` is omitted because it is neither a
+# CUBRID statement nor a reserved keyword (so ``lock`` can be a column/table name);
+# a leading ``LOCK`` statement is still rejected by :data:`READ_ONLY_KEYWORDS`, and
+# ``SELECT ... FOR UPDATE`` is still rejected via ``UPDATE``.
 FORBIDDEN_KEYWORDS: frozenset[str] = frozenset(
     {
         "INSERT",
@@ -87,10 +90,13 @@ FORBIDDEN_KEYWORDS: frozenset[str] = frozenset(
         "EXECUTE",
         "COMMIT",
         "ROLLBACK",
-        "LOCK",
         "INTO",
     }
 )
+
+# Forbidden keywords that are also CUBRID built-in string functions when followed by
+# ``(`` (e.g. ``SELECT REPLACE (name, 'a', 'b')`` or ``SELECT INSERT (...)``).
+_FUNCTION_KEYWORDS: frozenset[str] = frozenset({"INSERT", "REPLACE"})
 
 
 # CUBRID functions and serial attributes that change data although they appear in
@@ -405,21 +411,33 @@ def _leading_keyword(statement: Statement) -> str | None:
     return None
 
 
+def _leaf_tokens(token: Any) -> list[Any]:
+    """Return non-whitespace leaf tokens of ``token`` in source order."""
+    children = getattr(token, "tokens", None)
+    if children is None:
+        return [] if token.is_whitespace else [token]
+    leaves: list[Any] = []
+    for child in children:
+        leaves.extend(_leaf_tokens(child))
+    return leaves
+
+
 def _forbidden_keywords(statement: Statement) -> set[str]:
     """Return any forbidden keyword tokens found anywhere in ``statement``."""
     found: set[str] = set()
-    _collect_forbidden(statement, found)
-    return found
-
-
-def _collect_forbidden(token: Any, found: set[str]) -> None:
-    for child in getattr(token, "tokens", []):
-        if child.ttype is not None and child.ttype in Keyword:
-            upper = str(child.value).upper()
+    tokens = _leaf_tokens(statement)
+    for i, token in enumerate(tokens):
+        if token.ttype is not None and token.ttype in Keyword:
+            upper = str(token.value).upper()
             if upper in FORBIDDEN_KEYWORDS:
+                if (
+                    upper in _FUNCTION_KEYWORDS
+                    and i + 1 < len(tokens)
+                    and tokens[i + 1].value == "("
+                ):
+                    continue
                 found.add(upper)
-        if hasattr(child, "tokens"):
-            _collect_forbidden(child, found)
+    return found
 
 
 def _code_tokens(sql: str) -> list[tuple[str, str]]:
