@@ -52,7 +52,7 @@ CREATE SERIAL order_no START WITH 1000 INCREMENT BY 10;
 
 데이터베이스의 모든 사용자 테이블을 나열합니다. 시스템·카탈로그 테이블은 제외됩니다.
 
-이 목록에는 뷰가 포함되지 않습니다. 뷰를 찾으려면 [`execute_query`](#execute_querysql-connectionnone)로 `SELECT class_name, owner_name FROM db_class WHERE class_type='VCLASS' AND is_system_class='NO';`를 실행하세요(`owner_name`을 읽으려면 CUBRID 11.2 이상이 필요합니다). 뷰 이름을 알면 같은 방식으로 행을 읽을 수 있습니다. 예: `SELECT * FROM my_view LIMIT 10;`. 다른 테이블 도구들은 뷰 이름에 대해 `unknown table`로 답합니다. `schema_definitions`, `describe_table`, `list_indexes`는 이를 거부하고, `table_row_counts`는 그 오류를 보고합니다.
+이 목록에는 뷰가 포함되지 않습니다. 뷰를 찾으려면 [`execute_query`](#execute_querysql-connectionnone)로 `SELECT class_name, owner_name FROM db_class WHERE class_type='VCLASS' AND is_system_class='NO';`를 실행하세요. 뷰 이름을 알면 같은 방식으로 행을 읽을 수 있습니다. 예: `SELECT * FROM my_view LIMIT 10;`. CUBRID 11.2 이상에서는 위 조회 결과의 `owner_name`으로 뷰 이름을 한정하세요. 예: `SELECT * FROM dba.my_view LIMIT 10;`. 다른 테이블 도구들은 뷰 이름에 대해 `unknown table`로 답합니다. `schema_definitions`, `describe_table`, `list_indexes`는 이를 거부하고, `table_row_counts`는 그 오류를 보고합니다.
 
 예시: `all_table_names()` 응답
 
