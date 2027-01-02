@@ -420,6 +420,19 @@ def test_registry_unknown_selector_lists_available() -> None:
     assert "default" in message
 
 
+def test_registry_unknown_selector_bounds_oversized_name() -> None:
+    registry = ConnectionRegistry.from_env(BASE_ENV)
+    with pytest.raises(ConfigError) as excinfo:
+        registry.config_for("z" * 128)
+    assert "'" + "z" * 128 + "'" in str(excinfo.value)
+    with pytest.raises(ConfigError) as excinfo:
+        registry.config_for("z" * 50000)
+    message = str(excinfo.value)
+    assert "<name of 50000 characters>" in message
+    assert "zzz" not in message
+    assert "default" in message
+
+
 def test_registry_blank_names_in_list_are_skipped() -> None:
     env = BASE_ENV | {
         "CUBRID_CONNECTIONS": "reporting, ,",
