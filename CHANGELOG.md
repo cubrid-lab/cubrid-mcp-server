@@ -68,7 +68,6 @@ This patch improves query result reliability, row fetching and error redaction, 
 
 ### Documentation
 
-- **Views are not listed by `all_table_names` (#732)** — the English and Korean tools references explain how to find views in `db_vclass` and read a known view with `execute_query`.
 - Document the CUBRID Lab Python ecosystem's 2026 Open Source Developer Contest Bronze Award. [#650](https://github.com/cubrid-lab/cubrid-mcp-server/pull/650) by @yeongseon.
 - Clarify that `CUBRID_MCP_MAX_CHARS` excludes JSON escaping and the response envelope. [#653](https://github.com/cubrid-lab/cubrid-mcp-server/pull/653) by @ZYZ666-RGB.
 - Fix README links and images on PyPI. [#554](https://github.com/cubrid-lab/cubrid-mcp-server/pull/554) by @arpanjot-coding (first contribution 🎉).
@@ -118,7 +117,6 @@ This release improves CLI usability, setup and security documentation, and build
 
 ### Documentation
 
-- **Views are not listed by `all_table_names` (#732)** — the English and Korean tools references explain how to find views in `db_vclass` and read a known view with `execute_query`.
 - Correct the documented SQLAlchemy compatibility range. [#508](https://github.com/cubrid-lab/cubrid-mcp-server/pull/508) by @sarankumar1325 (first contribution 🎉).
 - Complete the Korean multi-connection configuration example. [#509](https://github.com/cubrid-lab/cubrid-mcp-server/pull/509) by @sarankumar1325.
 - Use literal troubleshooting errors and recommend least-privilege accounts instead of enabling writes. [#510](https://github.com/cubrid-lab/cubrid-mcp-server/pull/510), [#511](https://github.com/cubrid-lab/cubrid-mcp-server/pull/511) by @sarankumar1325.
@@ -150,7 +148,6 @@ Configure broker connection timeouts and response limits globally or per named c
 
 ### Documentation
 
-- **Views are not listed by `all_table_names` (#732)** — the English and Korean tools references explain how to find views in `db_vclass` and read a known view with `execute_query`.
 - Update README brand marks [#457](https://github.com/cubrid-lab/cubrid-mcp-server/pull/457), [#470](https://github.com/cubrid-lab/cubrid-mcp-server/pull/470), [#473](https://github.com/cubrid-lab/cubrid-mcp-server/pull/473) by @yeongseon.
 
 ### CI
@@ -177,7 +174,6 @@ Contributors can run static checks, offline tests and live CUBRID verification i
 
 ### Documentation
 
-- **Views are not listed by `all_table_names` (#732)** — the English and Korean tools references explain how to find views in `db_vclass` and read a known view with `execute_query`.
 - Mark new issues pending reviewed classification [#419](https://github.com/cubrid-lab/cubrid-mcp-server/pull/419) by @yeongseon.
 
 ### Tests
@@ -194,7 +190,6 @@ Invalid Boolean startup settings now identify the exact variable to correct, inc
 
 ### Documentation
 
-- **Views are not listed by `all_table_names` (#732)** — the English and Korean tools references explain how to find views in `db_vclass` and read a known view with `execute_query`.
 - Clarify review of SQL safety, write mode, audit and MCP protocol changes [#442](https://github.com/cubrid-lab/cubrid-mcp-server/pull/442) by @yeongseon.
 
 ## [0.5.5] - 2026-10-25
@@ -212,7 +207,6 @@ Improve audit and connection error handling and reduce credential leakage in tes
 
 ### Documentation
 
-- **Views are not listed by `all_table_names` (#732)** — the English and Korean tools references explain how to find views in `db_vclass` and read a known view with `execute_query`.
 - Document table-resolution and schema helper functions without API changes [#440](https://github.com/cubrid-lab/cubrid-mcp-server/pull/440) by @yeongseon.
 
 ### CI
@@ -242,7 +236,6 @@ Make integration tests reproducible and record per-run results. Upgrade directly
 
 ### Documentation
 
-- **Views are not listed by `all_table_names` (#732)** — the English and Korean tools references explain how to find views in `db_vclass` and read a known view with `execute_query`.
 - Correct Korean redaction terminology [#389](https://github.com/cubrid-lab/cubrid-mcp-server/pull/389) by @rahul05ranjan (first contribution 🎉).
 - Clarify repository-local issue and review policies [#383](https://github.com/cubrid-lab/cubrid-mcp-server/pull/383), [#396](https://github.com/cubrid-lab/cubrid-mcp-server/pull/396) by @yeongseon.
 
@@ -270,7 +263,6 @@ Serial discovery distinguishes a catalog-column rejection from connection failur
 
 ### Documentation
 
-- **Views are not listed by `all_table_names` (#732)** — the English and Korean tools references explain how to find views in `db_vclass` and read a known view with `execute_query`.
 - Correct Korean documentation typos and links [#320](https://github.com/cubrid-lab/cubrid-mcp-server/pull/320) by @Enard52 (first contribution 🎉).
 - Add a read-only single-client walkthrough and mark main-branch documentation with its build commit [#356](https://github.com/cubrid-lab/cubrid-mcp-server/pull/356), [#358](https://github.com/cubrid-lab/cubrid-mcp-server/pull/358), [#359](https://github.com/cubrid-lab/cubrid-mcp-server/pull/359) by @yeongseon.
 - Clarify human contributor access and review/release evidence requirements [#322](https://github.com/cubrid-lab/cubrid-mcp-server/pull/322), [#342](https://github.com/cubrid-lab/cubrid-mcp-server/pull/342), [#344](https://github.com/cubrid-lab/cubrid-mcp-server/pull/344), [#360](https://github.com/cubrid-lab/cubrid-mcp-server/pull/360) by @yeongseon.
@@ -311,7 +303,6 @@ Owner-qualified table names are returned on CUBRID 11.2+; read-only SQL checks a
 
 ### Documentation
 
-- **Views are not listed by `all_table_names` (#732)** — the English and Korean tools references explain how to find views in `db_vclass` and read a known view with `execute_query`.
 - Add per-tool JSON examples, record the demo from real MCP calls and refresh Korean README and project guidance [#285](https://github.com/cubrid-lab/cubrid-mcp-server/pull/285), [#287](https://github.com/cubrid-lab/cubrid-mcp-server/pull/287), [#289](https://github.com/cubrid-lab/cubrid-mcp-server/pull/289), [#293](https://github.com/cubrid-lab/cubrid-mcp-server/pull/293), [#316](https://github.com/cubrid-lab/cubrid-mcp-server/pull/316) by @yeongseon.
 - Document release recovery when a candidate has no tag [#323](https://github.com/cubrid-lab/cubrid-mcp-server/pull/323) by @yeongseon.
 
@@ -353,7 +344,6 @@ This release changes `table_row_counts`, rejects DML in `execute_query` even wit
 
 ### Documentation
 
-- **Views are not listed by `all_table_names` (#732)** — the English and Korean tools references explain how to find views in `db_vclass` and read a known view with `execute_query`.
 - Add Korean setup, tools, security, multi-connection and troubleshooting guides, update the demo and licensing inventory [#161](https://github.com/cubrid-lab/cubrid-mcp-server/pull/161), [#166](https://github.com/cubrid-lab/cubrid-mcp-server/pull/166), [#167](https://github.com/cubrid-lab/cubrid-mcp-server/pull/167), [#233](https://github.com/cubrid-lab/cubrid-mcp-server/pull/233), [#253](https://github.com/cubrid-lab/cubrid-mcp-server/pull/253) by @yeongseon.
 
 ### CI
@@ -379,7 +369,6 @@ Improve package installation, documentation and release verification, and fix se
 
 ### Documentation
 
-- **Views are not listed by `all_table_names` (#732)** — the English and Korean tools references explain how to find views in `db_vclass` and read a known view with `execute_query`.
 - Add license inventory and NOTICE, clarify the CUBRID server license relationship and record verified copyright holders [#151](https://github.com/cubrid-lab/cubrid-mcp-server/pull/151), [#152](https://github.com/cubrid-lab/cubrid-mcp-server/pull/152) by @yeongseon.
 
 ### CI
@@ -430,7 +419,6 @@ Add MCP schema resources, prompts, named read connections, opt-in audit logging 
 
 ### Documentation
 
-- **Views are not listed by `all_table_names` (#732)** — the English and Korean tools references explain how to find views in `db_vclass` and read a known view with `execute_query`.
 - Document the LLM threat model and connection concurrency model [#78](https://github.com/cubrid-lab/cubrid-mcp-server/pull/78), [#110](https://github.com/cubrid-lab/cubrid-mcp-server/pull/110) by @yeongseon.
 - Add LLM-facing project guidance [#98](https://github.com/cubrid-lab/cubrid-mcp-server/pull/98) by @SHIL0018 (first contribution 🎉).
 - Add contributor and roadmap guides and an independence notice [#121](https://github.com/cubrid-lab/cubrid-mcp-server/pull/121), [#122](https://github.com/cubrid-lab/cubrid-mcp-server/pull/122), [#128](https://github.com/cubrid-lab/cubrid-mcp-server/pull/128) by @yeongseon.
