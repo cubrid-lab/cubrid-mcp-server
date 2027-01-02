@@ -16,6 +16,12 @@ from cubrid_mcp_server.config import Config
 logger = logging.getLogger(__name__)
 
 
+_OUTCOME_UNKNOWN = (
+    "the outcome is unknown: the commit may have been applied, "
+    "so check the data before retrying"
+)
+
+
 class DatabaseError(RuntimeError):
     """Raised when a database operation fails."""
 
@@ -281,18 +287,26 @@ class Database:
             connection = self.connect()
             cursor: Any = None
             timed_out = False
+            committing = False
             try:
                 cursor = connection.cursor()
                 cursor.execute(sql, params or ())
                 affected = int(cursor.rowcount)
+                committing = True
                 connection.commit()
                 return affected
             except Exception as exc:
+                # The statement ran; a commit lost to a timeout or a dropped
+                # connection may still have been applied, so a retry could repeat it.
+                unknown = committing and not _is_server_sql_error(exc)
                 if _is_timeout_error(exc):
                     # The socket is dead mid-statement; a rollback would only
                     # block again. _timeout_error discards the connection.
                     timed_out = True
-                    raise self._timeout_error(exc) from exc
+                    err = self._timeout_error(exc)
+                    if unknown:
+                        err = QueryTimeoutError(f"{err}; {_OUTCOME_UNKNOWN}")
+                    raise err from exc
                 if cursor is None:
                     # Cursor creation itself failed: no statement ran, and a
                     # connection that cannot open a cursor is not worth reusing.
@@ -300,7 +314,8 @@ class Database:
                 else:
                     self._rollback_or_discard(connection)
                 logger.error("write failed", exc_info=exc)
-                raise DatabaseError(f"write failed: {sanitize_error(exc)}") from exc
+                suffix = f"; {_OUTCOME_UNKNOWN}" if unknown else ""
+                raise DatabaseError(f"write failed: {sanitize_error(exc)}{suffix}") from exc
             finally:
                 if cursor is not None and not timed_out:
                     self._safe_close_cursor(cursor)
